@@ -3,10 +3,10 @@
 {% block content %}
 <div class="page-head">
   <h1>{{ player.name }}</h1>
-  <div>
+  {% if user.is_authenticated %}<div>
     <a class="btn btn-sub" href="{% url 'teams:player_update' player.pk %}">編集</a>
     <a class="btn btn-danger" href="{% url 'teams:player_delete' player.pk %}">削除</a>
-  </div>
+  </div>{% endif %}
 </div>
 <dl class="info">
   <dt>所属チーム</dt>
@@ -14,6 +14,30 @@
   <dt>背番号</dt><dd>{{ player.number|default:"-" }}</dd>
   <dt>ポジション</dt><dd>{{ player.position|default:"-" }}</dd>
 </dl>
-<p class="note">選手の戦績はステップ4で追加予定です。</p>
+
+<h2>通算成績</h2>
+<div class="stat-tiles">
+  <div class="tile"><span>記録のある試合</span><b>{{ stats|length }}</b></div>
+  <div class="tile"><span>通算得点</span><b>{{ total_points }}</b></div>
+</div>
+
+<h2>試合ごとの記録</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>大会</th><th>節</th><th>試合</th><th>得点</th></tr></thead>
+  <tbody>
+  {% for stat in stats %}
+    <tr>
+      <td><a href="{{ stat.match.competition.get_absolute_url }}">{{ stat.match.competition.name }}</a></td>
+      <td>{{ stat.match.round_label }}</td>
+      <td>{{ stat.match.home_team.name }} {{ stat.match.home_score|default_if_none:"" }} - {{ stat.match.away_score|default_if_none:"" }} {{ stat.match.away_team.name }}</td>
+      <td><b>{{ stat.points }}</b></td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="4">まだ記録がありません。試合結果入力の画面で選手の得点を入れると表示されます。</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
 <p><a href="{% url 'teams:player_list' %}">← 選手一覧へ</a></p>
 {% endblock %}

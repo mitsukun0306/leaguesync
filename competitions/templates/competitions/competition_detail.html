@@ -3,10 +3,10 @@
 {% block content %}
 <div class="page-head">
   <h1>{{ competition.name }} <span class="tag">{{ competition.get_format_display }}</span></h1>
-  <div>
+  {% if user.is_authenticated %}<div>
     <a class="btn btn-sub" href="{% url 'competitions:competition_update' competition.pk %}">編集</a>
     <a class="btn btn-danger" href="{% url 'competitions:competition_delete' competition.pk %}">削除</a>
-  </div>
+  </div>{% endif %}
 </div>
 <dl class="info">
   <dt>期間</dt>
@@ -27,12 +27,12 @@
     <tr>
       {% if competition.format == "tournament" %}<td>{{ entry.seed|default:"-" }}</td>{% endif %}
       <td><a href="{{ entry.team.get_absolute_url }}">{{ entry.team.name }}</a></td>
-      <td class="right">
+      <td class="right">{% if user.is_authenticated %}
         <form method="post" action="{% url 'competitions:entry_remove' competition.pk entry.pk %}" class="inline">
           {% csrf_token %}
           <button type="submit" class="btn btn-small btn-sub">外す</button>
         </form>
-      </td>
+      {% endif %}</td>
     </tr>
   {% empty %}
     <tr><td colspan="3">まだ参加チームがいません。</td></tr>
@@ -41,7 +41,8 @@
 </table>
 </div>
 
-{% if entry_form.fields.team.queryset.exists %}
+{% if not user.is_authenticated %}
+{% elif entry_form.fields.team.queryset.exists %}
 <form method="post" action="{% url 'competitions:entry_add' competition.pk %}" class="form form-inline">
   {% csrf_token %}
   {{ entry_form.team.label_tag }} {{ entry_form.team }}
@@ -76,14 +77,14 @@
 
 <div class="page-head">
   <h2>試合一覧</h2>
-  <div>
+  {% if user.is_authenticated %}<div>
     {% if not matches and entries|length >= 2 %}
       <form method="post" action="{% url 'competitions:generate_matches' competition.pk %}" class="inline">
         {% csrf_token %}<button type="submit" class="btn btn-sub">総当たり日程を自動作成</button>
       </form>
     {% endif %}
     {% if entries|length >= 2 %}<a class="btn" href="{% url 'competitions:match_create' competition.pk %}">試合を追加</a>{% endif %}
-  </div>
+  </div>{% endif %}
 </div>
 <div class="table-wrap">
 <table>
@@ -96,10 +97,10 @@
       <td class="right">{{ match.home_team.name }}</td>
       <td class="score-col">{% if match.is_finished %}<strong>{{ match.home_score }} - {{ match.away_score }}</strong>{% else %}<span class="note">vs</span>{% endif %}</td>
       <td>{{ match.away_team.name }}</td>
-      <td class="right">
+      <td class="right">{% if user.is_authenticated %}
         <a class="btn btn-small" href="{% url 'competitions:match_update' competition.pk match.pk %}">結果入力</a>
         <a class="btn btn-small btn-sub" href="{% url 'competitions:match_delete' competition.pk match.pk %}">削除</a>
-      </td>
+      {% endif %}</td>
     </tr>
   {% empty %}
     <tr><td colspan="6">まだ試合がありません。</td></tr>
@@ -110,7 +111,7 @@
 {% else %}
 <div class="page-head">
   <h2>トーナメント表</h2>
-  {% if not matches and entries|length >= 2 %}
+  {% if user.is_authenticated and not matches and entries|length >= 2 %}
     <form method="post" action="{% url 'competitions:generate_matches' competition.pk %}" class="inline">
       {% csrf_token %}<button type="submit" class="btn">トーナメント表を作成</button>
     </form>
@@ -123,7 +124,7 @@
       <h3>{{ round.label }}</h3>
       <div class="bracket-matches">
       {% for match in round.matches %}
-        <a class="bracket-match{% if match.is_finished %} done{% endif %}" href="{% url 'competitions:match_update' competition.pk match.pk %}">
+        <a class="bracket-match{% if match.is_finished %} done{% endif %}" {% if user.is_authenticated %}href="{% url 'competitions:match_update' competition.pk match.pk %}"{% endif %}>
           <span class="slot{% if match.winner and match.winner == match.home_team %} win{% endif %}">
             <span>{{ match.home_team.name|default:"未定" }}</span><b>{{ match.home_score|default_if_none:"" }}</b>
           </span>
@@ -136,13 +137,13 @@
     </div>
   {% endfor %}
 </div>
-<p class="note">試合をクリックすると結果を入力できます。勝ったチームは自動で次の試合に進みます。</p>
+{% if user.is_authenticated %}<p class="note">試合をクリックすると結果を入力できます。勝ったチームは自動で次の試合に進みます。</p>{% endif %}
 {% elif entries|length < 2 %}
 <p class="note">参加チームを2チーム以上追加すると、トーナメント表を作成できます。</p>
 {% endif %}
 {% endif %}
 
-{% if matches %}
+{% if matches and user.is_authenticated %}
 <form method="post" action="{% url 'competitions:reset_matches' competition.pk %}" class="reset-form"
       onsubmit="return confirm('この大会の試合と結果をすべて削除します。よろしいですか？');">
   {% csrf_token %}<button type="submit" class="btn btn-small btn-danger">試合をすべてリセット</button>

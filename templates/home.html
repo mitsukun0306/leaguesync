@@ -4,10 +4,10 @@
 <section class="hero">
   <h1>LeagueSync</h1>
   <p>試合結果を入れるだけで、順位表・トーナメント表・戦績が更新される大会運営アプリ</p>
-  <p>
+  <p>{% if user.is_authenticated %}
     <a class="btn" href="{% url 'competitions:competition_create' %}">大会を作る</a>
     <a class="btn btn-sub" href="{% url 'teams:team_create' %}">チームを登録</a>
-  </p>
+{% endif %}  </p>
 </section>
 <h2>最近の大会</h2>
 <ul class="card-list">

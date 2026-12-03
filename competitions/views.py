@@ -1,4 +1,6 @@
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.messages.views import SuccessMessageMixin
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse_lazy
@@ -15,7 +17,7 @@ from django.views.generic import (
 from config.mixins import ModelNameMixin
 
 from . import services
-from .forms import CompetitionForm, EntryForm, MatchForm
+from .forms import CompetitionForm, EntryForm, MatchForm, PlayerStatFormSet
 from .models import Competition, Entry, Match
 
 FORM_TEMPLATE = "form.html"
@@ -62,27 +64,28 @@ def _bracket_rounds(matches):
     ]
 
 
-class CompetitionCreateView(ModelNameMixin, SuccessMessageMixin, CreateView):
+class CompetitionCreateView(LoginRequiredMixin, ModelNameMixin, SuccessMessageMixin, CreateView):
     model = Competition
     form_class = CompetitionForm
     template_name = FORM_TEMPLATE
     success_message = "大会「%(name)s」を作成しました。"
 
 
-class CompetitionUpdateView(ModelNameMixin, SuccessMessageMixin, UpdateView):
+class CompetitionUpdateView(LoginRequiredMixin, ModelNameMixin, SuccessMessageMixin, UpdateView):
     model = Competition
     form_class = CompetitionForm
     template_name = FORM_TEMPLATE
     success_message = "大会「%(name)s」を更新しました。"
 
 
-class CompetitionDeleteView(ModelNameMixin, SuccessMessageMixin, DeleteView):
+class CompetitionDeleteView(LoginRequiredMixin, ModelNameMixin, SuccessMessageMixin, DeleteView):
     model = Competition
     template_name = DELETE_TEMPLATE
     success_url = reverse_lazy("competitions:competition_list")
     success_message = "大会を削除しました。"
 
 
+@login_required
 @require_POST
 def entry_add(request, pk):
     competition = get_object_or_404(Competition, pk=pk)
@@ -97,6 +100,7 @@ def entry_add(request, pk):
     return redirect(competition)
 
 
+@login_required
 @require_POST
 def entry_remove(request, pk, entry_pk):
     entry = get_object_or_404(Entry, pk=entry_pk, competition_id=pk)
@@ -107,7 +111,7 @@ def entry_remove(request, pk, entry_pk):
 
 
 # ---- 試合 ----
-class MatchFormMixin(ModelNameMixin):
+class MatchFormMixin(LoginRequiredMixin, ModelNameMixin):
     model = Match
     form_class = MatchForm
     template_name = "competitions/match_form.html"
@@ -150,11 +154,36 @@ class MatchCreateView(MatchFormMixin, CreateView):
 
 
 class MatchUpdateView(MatchFormMixin, UpdateView):
+    """試合結果と、選手ごとの得点をまとめて保存する"""
+
     def get_queryset(self):
         return Match.objects.filter(competition=self.competition)
 
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        if "stat_formset" not in context and self.object.home_team_id:
+            context["stat_formset"] = PlayerStatFormSet(instance=self.object)
+        return context
 
-class MatchDeleteView(ModelNameMixin, SuccessMessageMixin, DeleteView):
+    def post(self, request, *args, **kwargs):
+        self.object = self.get_object()
+        form = self.get_form()
+        formset = (
+            PlayerStatFormSet(request.POST, instance=self.object)
+            if self.object.home_team_id
+            else None
+        )
+        if form.is_valid() and (formset is None or formset.is_valid()):
+            response = self.form_valid(form)
+            if formset is not None:
+                formset.save()
+            return response
+        return self.render_to_response(
+            self.get_context_data(form=form, stat_formset=formset)
+        )
+
+
+class MatchDeleteView(LoginRequiredMixin, ModelNameMixin, SuccessMessageMixin, DeleteView):
     template_name = DELETE_TEMPLATE
     success_message = "試合を削除しました。"
 
@@ -169,6 +198,7 @@ class MatchDeleteView(ModelNameMixin, SuccessMessageMixin, DeleteView):
         return self.object.competition.get_absolute_url()
 
 
+@login_required
 @require_POST
 def generate_matches(request, pk):
     competition = get_object_or_404(Competition, pk=pk)
@@ -184,6 +214,7 @@ def generate_matches(request, pk):
     return redirect(competition)
 
 
+@login_required
 @require_POST
 def reset_matches(request, pk):
     competition = get_object_or_404(Competition, pk=pk)

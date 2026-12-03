@@ -1,8 +1,8 @@
 from django import forms
 
-from teams.models import Team
+from teams.models import Player, Team
 
-from .models import Competition, Entry, Match
+from .models import Competition, Entry, Match, PlayerStat
 
 
 class CompetitionForm(forms.ModelForm):
@@ -123,3 +123,46 @@ class MatchForm(forms.ModelForm):
         if commit:
             match.save()
         return match
+
+
+class PlayerStatForm(forms.ModelForm):
+    class Meta:
+        model = PlayerStat
+        fields = ["player", "points"]
+
+
+class BasePlayerStatFormSet(forms.BaseInlineFormSet):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # 出場した2チームの選手だけを選べるようにする
+        match = self.instance
+        players = Player.objects.filter(
+            team_id__in=[match.home_team_id, match.away_team_id]
+        ).select_related("team")
+        for form in self.forms:
+            form.fields["player"].queryset = players
+            form.fields["player"].label_from_instance = (
+                lambda p: f"{p.name}（{p.team.name}）"
+            )
+
+    def clean(self):
+        super().clean()
+        seen = set()
+        for form in self.forms:
+            if self.can_delete and self._should_delete_form(form):
+                continue
+            player = form.cleaned_data.get("player")
+            if player in seen:
+                raise forms.ValidationError("同じ選手が2回入力されています。")
+            if player:
+                seen.add(player)
+
+
+PlayerStatFormSet = forms.inlineformset_factory(
+    Match,
+    PlayerStat,
+    form=PlayerStatForm,
+    formset=BasePlayerStatFormSet,
+    extra=3,
+    can_delete=True,
+)

@@ -142,3 +142,29 @@ class Match(models.Model):
             names = {0: "決勝", 1: "準決勝", 2: "準々決勝"}
             return names.get(remaining, f"{self.round}回戦")
         return f"第{self.round}節"
+
+
+class PlayerStat(models.Model):
+    """選手の試合ごとの記録（得点・ポイント）"""
+
+    match = models.ForeignKey(Match, on_delete=models.CASCADE, related_name="player_stats")
+    player = models.ForeignKey(
+        "teams.Player",
+        verbose_name="選手",
+        on_delete=models.CASCADE,
+        related_name="stats",
+    )
+    points = models.PositiveIntegerField("得点", default=0)
+
+    class Meta:
+        ordering = ["match__round", "player__name"]
+        verbose_name = "選手記録"
+        verbose_name_plural = "選手記録"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["match", "player"], name="unique_player_stat_per_match"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.player} {self.points}点（{self.match}）"

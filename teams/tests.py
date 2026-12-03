@@ -1,10 +1,12 @@
 from django.test import TestCase
+
+from config.testing import LoggedInTestCase
 from django.urls import reverse
 
 from .models import Player, Team
 
 
-class TeamCrudTests(TestCase):
+class TeamCrudTests(LoggedInTestCase):
     def test_T01_create_team_shows_in_list(self):
         res = self.client.post(reverse("teams:team_create"), {"name": "Aチーム"})
         team = Team.objects.get(name="Aチーム")
@@ -38,7 +40,7 @@ class TeamCrudTests(TestCase):
         self.assertIsNone(player.team)
 
 
-class PlayerCrudTests(TestCase):
+class PlayerCrudTests(LoggedInTestCase):
     def test_create_player_in_team(self):
         team = Team.objects.create(name="Aチーム")
         self.client.post(
@@ -53,7 +55,7 @@ class PlayerCrudTests(TestCase):
         self.assertEqual(str(res.context["form"].initial["team"]), str(team.pk))
 
 
-class ProtectedDeleteTests(TestCase):
+class ProtectedDeleteTests(LoggedInTestCase):
     def test_team_with_matches_cannot_be_deleted(self):
         from competitions.models import Competition, Match
 

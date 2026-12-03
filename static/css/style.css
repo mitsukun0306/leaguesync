@@ -64,3 +64,13 @@ tr:last-child td { border-bottom: none; }
 .bracket-match .slot { display: flex; justify-content: space-between; gap: 12px; padding: 6px 10px; }
 .bracket-match .slot + .slot { border-top: 1px solid var(--border); }
 .bracket-match .slot.win { background: #e3e9fb; font-weight: 700; }
+.link-btn { background: none; border: none; color: #fff; font: inherit; cursor: pointer; margin-left: 16px; padding: 0; }
+.stat-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; }
+.stat-tiles .tile { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
+.stat-tiles .tile span { display: block; color: var(--muted); font-size: 0.8rem; }
+.stat-tiles .tile b { font-size: 1.4rem; }
+.result { display: inline-block; width: 1.8em; text-align: center; border-radius: 4px; font-weight: 700; }
+.result-勝 { background: #e3e9fb; color: var(--primary); }
+.result-分 { background: #eceff3; color: var(--muted); }
+.result-負 { background: #fdecea; color: var(--danger); }
+.formset select, .formset input { width: 100%; min-width: 120px; }

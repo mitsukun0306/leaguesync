@@ -197,3 +197,73 @@ def advance_winner(match):
 @transaction.atomic
 def reset_matches(competition):
     competition.matches.all().delete()
+
+
+# ------------------------------------------------------------------
+# 戦績
+# ------------------------------------------------------------------
+@dataclass
+class Record:
+    played: int = 0
+    won: int = 0
+    drawn: int = 0
+    lost: int = 0
+    goals_for: int = 0
+    goals_against: int = 0
+
+    @property
+    def goal_diff(self):
+        return self.goals_for - self.goals_against
+
+    @property
+    def win_rate(self):
+        """勝率（引き分けを除く）。試合がなければ None"""
+        decided = self.won + self.lost
+        return None if decided == 0 else round(self.won / decided * 100, 1)
+
+    def add(self, scored, conceded):
+        self.played += 1
+        self.goals_for += scored
+        self.goals_against += conceded
+        if scored > conceded:
+            self.won += 1
+        elif scored == conceded:
+            self.drawn += 1
+        else:
+            self.lost += 1
+
+
+def team_record(team):
+    """チームの通算戦績・大会別戦績・試合履歴を返す"""
+    from django.db.models import Q
+
+    matches = (
+        Match.objects.filter(status=Match.Status.FINISHED)
+        .filter(Q(home_team=team) | Q(away_team=team))
+        .select_related("competition", "home_team", "away_team")
+        .order_by("-played_at", "-id")
+    )
+    total = Record()
+    by_competition = {}
+    history = []
+    for match in matches:
+        is_home = match.home_team_id == team.pk
+        scored = match.home_score if is_home else match.away_score
+        conceded = match.away_score if is_home else match.home_score
+        total.add(scored, conceded)
+        by_competition.setdefault(match.competition, Record()).add(scored, conceded)
+        result = "勝" if scored > conceded else ("分" if scored == conceded else "負")
+        history.append(
+            {
+                "match": match,
+                "opponent": match.away_team if is_home else match.home_team,
+                "scored": scored,
+                "conceded": conceded,
+                "result": result,
+            }
+        )
+    return {
+        "total": total,
+        "by_competition": list(by_competition.items()),
+        "history": history,
+    }

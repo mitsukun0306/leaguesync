@@ -1,6 +1,8 @@
 import datetime
 
 from django.test import TestCase
+
+from config.testing import LoggedInTestCase
 from django.urls import reverse
 
 from teams.models import Team
@@ -8,7 +10,7 @@ from teams.models import Team
 from .models import Competition, Entry
 
 
-class CompetitionCrudTests(TestCase):
+class CompetitionCrudTests(LoggedInTestCase):
     def test_create_league_with_custom_points(self):
         self.client.post(
             reverse("competitions:competition_create"),
@@ -40,8 +42,9 @@ class CompetitionCrudTests(TestCase):
         self.assertFalse(Competition.objects.exists())
 
 
-class EntryTests(TestCase):
+class EntryTests(LoggedInTestCase):
     def setUp(self):
+        super().setUp()
         self.competition = Competition.objects.create(
             name="冬季リーグ", start_date=datetime.date(2026, 12, 1)
         )
@@ -83,8 +86,9 @@ def make_competition(team_names, fmt="league", **kwargs):
     return competition, teams
 
 
-class MatchFormTests(TestCase):
+class MatchFormTests(LoggedInTestCase):
     def setUp(self):
+        super().setUp()
         self.competition, (self.a, self.b, self.c) = make_competition(["A", "B", "C"])
         self.url = reverse("competitions:match_create", args=[self.competition.pk])
 
@@ -124,8 +128,9 @@ class MatchFormTests(TestCase):
         self.assertFalse(Match.objects.exists())
 
 
-class StandingsTests(TestCase):
+class StandingsTests(LoggedInTestCase):
     def setUp(self):
+        super().setUp()
         self.competition, (self.a, self.b, self.c) = make_competition(["A", "B", "C"])
 
     def add(self, home, away, hs, as_):
@@ -165,7 +170,7 @@ class StandingsTests(TestCase):
         self.assertTrue(all(r.rank == 1 for r in table))
 
 
-class RoundRobinTests(TestCase):
+class RoundRobinTests(LoggedInTestCase):
     def test_every_pair_plays_once(self):
         for n in [2, 3, 4, 5]:
             competition, teams = make_competition([f"T{n}-{i}" for i in range(n)])
@@ -193,10 +198,13 @@ class RoundRobinTests(TestCase):
             services.generate_round_robin(competition)
 
 
-class TournamentTests(TestCase):
+class TournamentTests(LoggedInTestCase):
     def finish(self, match, hs, as_):
         url = reverse("competitions:match_update", args=[match.competition_id, match.pk])
-        return self.client.post(url, {"home_score": hs, "away_score": as_})
+        return self.client.post(url, {
+            "home_score": hs, "away_score": as_,
+            "player_stats-TOTAL_FORMS": 0, "player_stats-INITIAL_FORMS": 0,
+        })
 
     def test_bracket_for_four_teams(self):
         competition, (a, b, c, d) = make_competition(["A", "B", "C", "D"], fmt="tournament")
@@ -253,3 +261,90 @@ class TournamentTests(TestCase):
         services.generate_bracket(competition)
         res = self.client.get(competition.get_absolute_url())
         self.assertContains(res, "決勝")
+
+
+class PermissionTests(TestCase):
+    """T10：未ログインでは編集できない"""
+
+    def setUp(self):
+        self.competition, (self.a, self.b) = make_competition(["A", "B"])
+        self.match = Match.objects.create(
+            competition=self.competition, home_team=self.a, away_team=self.b
+        )
+
+    def test_T10_edit_pages_redirect_to_login(self):
+        urls = [
+            reverse("competitions:competition_create"),
+            reverse("competitions:competition_update", args=[self.competition.pk]),
+            reverse("competitions:match_update", args=[self.competition.pk, self.match.pk]),
+            reverse("teams:team_create"),
+            reverse("teams:team_update", args=[self.a.pk]),
+            reverse("teams:player_create"),
+        ]
+        for url in urls:
+            res = self.client.get(url)
+            self.assertRedirects(res, f"{reverse('login')}?next={url}")
+
+    def test_post_actions_need_login(self):
+        self.client.post(reverse("competitions:reset_matches", args=[self.competition.pk]))
+        self.assertTrue(Match.objects.exists())
+
+    def test_public_pages_hide_edit_buttons(self):
+        res = self.client.get(self.competition.get_absolute_url())
+        self.assertEqual(res.status_code, 200)
+        self.assertNotContains(res, "結果入力")
+        self.assertContains(res, "ログイン")
+
+
+class RecordTests(LoggedInTestCase):
+    def setUp(self):
+        super().setUp()
+        self.league, (self.a, self.b) = make_competition(["A", "B"])
+        for hs, as_ in [(2, 0), (1, 1), (0, 3)]:
+            Match.objects.create(
+                competition=self.league, home_team=self.a, away_team=self.b,
+                home_score=hs, away_score=as_, status=Match.Status.FINISHED,
+            )
+
+    def test_team_record(self):
+        record = services.team_record(self.a)["total"]
+        self.assertEqual((record.played, record.won, record.drawn, record.lost), (3, 1, 1, 1))
+        self.assertEqual((record.goals_for, record.goals_against), (3, 4))
+        self.assertEqual(record.win_rate, 50.0)
+        self.assertContains(self.client.get(self.b.get_absolute_url()), "大会別の成績")
+
+    def test_player_points_saved_with_result(self):
+        from teams.models import Player
+
+        player = Player.objects.create(name="山田", team=self.a)
+        match = self.league.matches.first()
+        url = reverse("competitions:match_update", args=[self.league.pk, match.pk])
+        data = {
+            "round": 1, "home_team": self.a.pk, "away_team": self.b.pk,
+            "home_score": 2, "away_score": 0,
+            "player_stats-TOTAL_FORMS": 3, "player_stats-INITIAL_FORMS": 0,
+            "player_stats-0-player": player.pk, "player_stats-0-points": 2,
+            # ブラウザと同じく、空の行も得点0で送られる
+            "player_stats-1-points": 0, "player_stats-2-points": 0,
+        }
+        res = self.client.post(url, data)
+        self.assertEqual(player.stats.get().points, 2)
+        res = self.client.get(player.get_absolute_url())
+        self.assertContains(res, "通算得点")
+
+    def test_same_player_twice_is_rejected(self):
+        from teams.models import Player
+
+        player = Player.objects.create(name="山田", team=self.a)
+        match = self.league.matches.first()
+        url = reverse("competitions:match_update", args=[self.league.pk, match.pk])
+        data = {
+            "round": 1, "home_team": self.a.pk, "away_team": self.b.pk,
+            "home_score": 2, "away_score": 0,
+            "player_stats-TOTAL_FORMS": 2, "player_stats-INITIAL_FORMS": 0,
+            "player_stats-0-player": player.pk, "player_stats-0-points": 1,
+            "player_stats-1-player": player.pk, "player_stats-1-points": 1,
+        }
+        res = self.client.post(url, data)
+        self.assertEqual(res.status_code, 200)
+        self.assertFalse(player.stats.exists())
