@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}試合{% if object %}結果入力{% else %}の追加{% endif %}{% endblock %}
+{% block content %}
+<h1>試合{% if object %}結果入力{% else %}の追加{% endif %}</h1>
+<p class="note">{{ competition.name }}{% if object %}／{{ object.round_label }}{% endif %}</p>
+<form method="post" class="form" novalidate>
+  {% csrf_token %}
+  {{ form.non_field_errors }}
+  <div class="match-grid">
+    <div>{{ form.round.label_tag }}{{ form.round }}{{ form.round.errors }}</div>
+    <div>{{ form.played_at.label_tag }}{{ form.played_at }}{{ form.played_at.errors }}</div>
+    <div>{{ form.home_team.label_tag }}{{ form.home_team }}{{ form.home_team.errors }}</div>
+    <div>{{ form.home_score.label_tag }}{{ form.home_score }}{{ form.home_score.errors }}</div>
+    <div>{{ form.away_team.label_tag }}{{ form.away_team }}{{ form.away_team.errors }}</div>
+    <div>{{ form.away_score.label_tag }}{{ form.away_score }}{{ form.away_score.errors }}</div>
+  </div>
+  <p class="note">得点を空欄にすると「予定」、両方入れると「終了」として保存されます。</p>
+  {% if stat_formset %}
+  <h2>選手の得点</h2>
+  {{ stat_formset.management_form }}
+  {{ stat_formset.non_form_errors }}
+  <div class="table-wrap">
+  <table class="formset">
+    <thead><tr><th>選手</th><th>得点</th><th>削除</th></tr></thead>
+    <tbody>
+    {% for f in stat_formset %}
+      <tr>
+        <td>{{ f.id }}{{ f.player }}{{ f.player.errors }}</td>
+        <td>{{ f.points }}{{ f.points.errors }}</td>
+        <td>{% if f.instance.pk %}{{ f.DELETE }}{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="note">空の行は保存されません。行が足りないときは、保存してからもう一度開くと3行追加されます。</p>
+  {% endif %}
+  <button type="submit" class="btn">保存</button>
+  <a class="btn btn-sub" href="{{ competition.get_absolute_url }}">キャンセル</a>
+</form>
+{% endblock %}
