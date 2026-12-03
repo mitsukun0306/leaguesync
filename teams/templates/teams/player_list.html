@@ -1,25 +1,33 @@
 {% extends "base.html" %}
 {% block title %}選手一覧{% endblock %}
 {% block content %}
-<div class="page-head">
-  <h1>選手一覧</h1>
-  {% if user.is_authenticated %}<a class="btn" href="{% url 'teams:player_create' %}">選手を登録</a>{% endif %}
+<header class="page-hero slim">
+  <div>
+    <p class="eyebrow">PLAYERS</p>
+    <h1 class="page-title">選手一覧</h1>
+    <p class="note">表の見出しをクリックすると並べ替えられます。</p>
+  </div>
+  {% if user.is_authenticated %}<a class="btn btn-glow" href="{% url 'teams:player_create' %}">＋ 選手を登録</a>{% endif %}
+</header>
+<div class="search-box">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+  <input type="search" placeholder="選手名・チーム名で絞り込み" aria-label="選手名・チーム名で絞り込み" data-search="[data-search-item]">
 </div>
-<div class="table-wrap">
-<table>
-  <thead><tr><th>選手名</th><th>所属チーム</th><th>背番号</th><th>ポジション</th><th>出場</th><th>通算得点</th></tr></thead>
+<div class="table-wrap glass">
+<table class="sortable">
+  <thead><tr><th data-sort="text">選手名</th><th data-sort="text">所属チーム</th><th class="num" data-sort="num">背番号</th><th data-sort="text" class="hide-sm">ポジション</th><th class="num" data-sort="num">出場</th><th class="num" data-sort="num">通算得点</th></tr></thead>
   <tbody>
   {% for player in player_list %}
-    <tr>
-      <td><a href="{{ player.get_absolute_url }}">{{ player.name }}</a></td>
-      <td>{% if player.team %}<a href="{{ player.team.get_absolute_url }}">{{ player.team.name }}</a>{% else %}無所属{% endif %}</td>
-      <td>{{ player.number|default:"-" }}</td>
-      <td>{{ player.position|default:"-" }}</td>
-      <td>{{ player.appearances }}</td>
-      <td>{{ player.total_points|default:0 }}</td>
+    <tr data-search-item="{{ player.name }} {{ player.team.name }}">
+      <td><a class="team-cell" href="{{ player.get_absolute_url }}"><span class="jersey jersey-sm" style="--hue: {% if player.team %}{% widthratio player.team.pk 1 67 %}{% else %}220{% endif %}" aria-hidden="true">{{ player.number|default:"-" }}</span>{{ player.name }}</a></td>
+      <td>{% if player.team %}<a href="{{ player.team.get_absolute_url }}">{{ player.team.name }}</a>{% else %}<span class="note">無所属</span>{% endif %}</td>
+      <td class="num">{{ player.number|default:"-" }}</td>
+      <td class="hide-sm">{{ player.position|default:"-" }}</td>
+      <td class="num">{{ player.appearances }}</td>
+      <td class="num"><b class="points">{{ player.total_points|default:0 }}</b></td>
     </tr>
   {% empty %}
-    <tr><td colspan="6">まだ選手が登録されていません。</td></tr>
+    <tr><td colspan="6" class="empty-cell">まだ選手が登録されていません。</td></tr>
   {% endfor %}
   </tbody>
 </table>

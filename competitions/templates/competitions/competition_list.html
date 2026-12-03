@@ -1,25 +1,41 @@
 {% extends "base.html" %}
 {% block title %}大会一覧{% endblock %}
 {% block content %}
-<div class="page-head">
-  <h1>大会一覧</h1>
-  {% if user.is_authenticated %}<a class="btn" href="{% url 'competitions:competition_create' %}">大会を作る</a>{% endif %}
+<header class="page-hero slim">
+  <div>
+    <p class="eyebrow">COMPETITIONS</p>
+    <h1 class="page-title">大会一覧</h1>
+    <p class="note">リーグ戦とトーナメントの一覧です。カードを選ぶと順位表やトーナメント表を見られます。</p>
+  </div>
+  {% if user.is_authenticated %}<a class="btn btn-glow" href="{% url 'competitions:competition_create' %}">＋ 大会を作る</a>{% endif %}
+</header>
+
+<div class="filter-bar" role="group" aria-label="形式で絞り込み">
+  <button type="button" class="chip is-active" data-filter="all" aria-pressed="true">すべて</button>
+  <button type="button" class="chip" data-filter="league" aria-pressed="false">リーグ戦</button>
+  <button type="button" class="chip" data-filter="tournament" aria-pressed="false">トーナメント</button>
 </div>
-<div class="table-wrap">
-<table>
-  <thead><tr><th>大会名</th><th>形式</th><th>期間</th><th>参加チーム</th></tr></thead>
-  <tbody>
+
+<div class="card-grid" data-filter-target>
   {% for competition in competition_list %}
-    <tr>
-      <td><a href="{{ competition.get_absolute_url }}">{{ competition.name }}</a></td>
-      <td><span class="tag">{{ competition.get_format_display }}</span></td>
-      <td>{{ competition.start_date|date:"Y/m/d"|default:"未定" }} 〜 {{ competition.end_date|date:"Y/m/d"|default:"" }}</td>
-      <td>{{ competition.teams.count }}</td>
-    </tr>
+    <a class="comp-card spotlight reveal" href="{{ competition.get_absolute_url }}" data-kind="{{ competition.format }}" style="--i: {{ forloop.counter0 }}">
+      <span class="comp-icon {{ competition.format }}" aria-hidden="true">
+        {% if competition.format == "league" %}
+          <svg viewBox="0 0 24 24"><path d="M4 5h16M4 10h16M4 15h16M4 20h10"/></svg>
+        {% else %}
+          <svg viewBox="0 0 24 24"><path d="M3 4h5v5H3zM3 15h5v5H3zM8 6.5h4v11H8M12 12h4M16 9.5h5v5h-5z"/></svg>
+        {% endif %}
+      </span>
+      <span class="tag tag-{{ competition.format }}">{{ competition.get_format_display }}</span>
+      <span class="comp-name">{{ competition.name }}</span>
+      <span class="comp-meta">
+        <span>{{ competition.start_date|date:"Y/m/d"|default:"未定" }} 〜 {{ competition.end_date|date:"Y/m/d"|default:"" }}</span>
+        <span>{{ competition.teams.count }} チーム</span>
+      </span>
+      <span class="card-arrow" aria-hidden="true">→</span>
+    </a>
   {% empty %}
-    <tr><td colspan="4">まだ大会がありません。</td></tr>
+    <div class="empty-state">まだ大会がありません。</div>
   {% endfor %}
-  </tbody>
-</table>
 </div>
 {% endblock %}

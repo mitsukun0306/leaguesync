@@ -1,11 +1,14 @@
 {% extends "base.html" %}
 {% block title %}{{ object }}の削除{% endblock %}
 {% block content %}
-<h1>{{ object }}の削除</h1>
-<p>「{{ object }}」を削除します。この操作は元に戻せません。よろしいですか？</p>
-<form method="post">
-  {% csrf_token %}
-  <button type="submit" class="btn btn-danger">削除する</button>
-  <a class="btn btn-sub" href="{{ object.get_absolute_url }}">キャンセル</a>
-</form>
+<div class="danger-card glass">
+  <span class="danger-icon" aria-hidden="true">!</span>
+  <h1 class="page-title">{{ object }}の削除</h1>
+  <p>「{{ object }}」を削除します。この操作は元に戻せません。よろしいですか？</p>
+  <form method="post" class="form-actions center">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-danger btn-large">削除する</button>
+    <a class="btn btn-ghost btn-large" href="{{ object.get_absolute_url }}">キャンセル</a>
+  </form>
+</div>
 {% endblock %}

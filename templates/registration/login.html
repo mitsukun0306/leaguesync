@@ -1,14 +1,19 @@
 {% extends "base.html" %}
 {% block title %}ログイン{% endblock %}
 {% block content %}
-<h1>運営者ログイン</h1>
-<p class="note">大会・チーム・試合の登録や編集は、ログインした運営者だけができます。閲覧はログインなしでできます。</p>
-<form method="post" class="form" novalidate>
-  {% csrf_token %}
-  {% if form.non_field_errors %}<ul class="errorlist">{% for e in form.non_field_errors %}<li>ユーザー名かパスワードが違います。</li>{% endfor %}</ul>{% endif %}
-  <p>{{ form.username.label_tag }}{{ form.username }}</p>
-  <p>{{ form.password.label_tag }}{{ form.password }}</p>
-  <input type="hidden" name="next" value="{{ next }}">
-  <button type="submit" class="btn">ログイン</button>
-</form>
+<div class="auth-wrap">
+  <div class="auth-card glass">
+    <svg class="auth-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 29 9v14l-13 7L3 23V9z" fill="url(#logo-g)"/><path d="M11 10h4v9h6v3H11z" fill="#07080d"/></svg>
+    <h1 class="page-title">運営者ログイン</h1>
+    <p class="note">大会・チーム・試合の登録や編集は、ログインした運営者だけができます。閲覧はログインなしでできます。</p>
+    <form method="post" class="form" novalidate>
+      {% csrf_token %}
+      {% if form.non_field_errors %}<ul class="errorlist">{% for e in form.non_field_errors %}<li>ユーザー名かパスワードが違います。</li>{% endfor %}</ul>{% endif %}
+      <p>{{ form.username.label_tag }}{{ form.username }}</p>
+      <p>{{ form.password.label_tag }}{{ form.password }}</p>
+      <input type="hidden" name="next" value="{{ next }}">
+      <button type="submit" class="btn btn-glow btn-large btn-block">ログイン</button>
+    </form>
+  </div>
+</div>
 {% endblock %}

@@ -1,24 +1,29 @@
 {% extends "base.html" %}
 {% block title %}チーム一覧{% endblock %}
 {% block content %}
-<div class="page-head">
-  <h1>チーム一覧</h1>
-  {% if user.is_authenticated %}<a class="btn" href="{% url 'teams:team_create' %}">チームを登録</a>{% endif %}
+<header class="page-hero slim">
+  <div>
+    <p class="eyebrow">TEAMS</p>
+    <h1 class="page-title">チーム一覧</h1>
+    <p class="note">登録されているチームです。チームを選ぶと通算戦績と試合履歴を見られます。</p>
+  </div>
+  {% if user.is_authenticated %}<a class="btn btn-glow" href="{% url 'teams:team_create' %}">＋ チームを登録</a>{% endif %}
+</header>
+<div class="search-box">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+  <input type="search" placeholder="チーム名で絞り込み" aria-label="チーム名で絞り込み" data-search="[data-search-item]">
 </div>
-<div class="table-wrap">
-<table>
-  <thead><tr><th>チーム名</th><th>略称</th><th>選手数</th></tr></thead>
-  <tbody>
+<ul class="team-grid">
   {% for team in team_list %}
-    <tr>
-      <td><a href="{{ team.get_absolute_url }}">{{ team.name }}</a></td>
-      <td>{{ team.short_name|default:"-" }}</td>
-      <td>{{ team.player_count }}</td>
-    </tr>
+    <li data-search-item="{{ team.name }} {{ team.short_name }}" class="reveal" style="--i: {{ forloop.counter0 }}">
+      <a class="team-card spotlight tilt" href="{{ team.get_absolute_url }}" style="--hue: {% widthratio team.pk 1 67 %}">
+        <span class="crest crest-lg" aria-hidden="true">{{ team.name|first }}</span>
+        <span class="team-card-name">{{ team.name }}</span>
+        <span class="team-card-meta">{% if team.short_name %}<span class="short">{{ team.short_name }}</span>{% endif %}<span>選手 {{ team.player_count }}人</span></span>
+      </a>
+    </li>
   {% empty %}
-    <tr><td colspan="3">まだチームが登録されていません。</td></tr>
+    <li class="empty-state">まだチームが登録されていません。</li>
   {% endfor %}
-  </tbody>
-</table>
-</div>
+</ul>
 {% endblock %}

@@ -1,11 +1,20 @@
 {% extends "base.html" %}
 {% block title %}{% if object %}{{ object }}の編集{% else %}{{ model_name }}の登録{% endif %}{% endblock %}
 {% block content %}
-<h1>{% if object %}{{ object }}の編集{% else %}{{ model_name }}の登録{% endif %}</h1>
-<form method="post" class="form" novalidate>
+<div class="form-page">
+<header class="page-hero slim">
+  <div>
+    <p class="eyebrow">{% if object %}EDIT{% else %}CREATE{% endif %}</p>
+    <h1 class="page-title">{% if object %}{{ object }}の編集{% else %}{{ model_name }}の登録{% endif %}</h1>
+  </div>
+</header>
+<form method="post" class="form glass" novalidate>
   {% csrf_token %}
   {{ form.as_p }}
-  <button type="submit" class="btn">保存</button>
-  <a class="btn btn-sub" href="{% if object %}{{ object.get_absolute_url }}{% else %}javascript:history.back(){% endif %}">キャンセル</a>
+  <div class="form-actions">
+    <button type="submit" class="btn btn-glow btn-large">保存する</button>
+    <a class="btn btn-ghost btn-large" href="{% if object %}{{ object.get_absolute_url }}{% else %}javascript:history.back(){% endif %}">キャンセル</a>
+  </div>
 </form>
+</div>
 {% endblock %}

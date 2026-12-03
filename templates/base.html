@@ -3,34 +3,79 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#07080d">
+  <meta name="color-scheme" content="dark">
   <title>{% block title %}LeagueSync{% endblock %} | LeagueSync</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%2300e5ff'/%3E%3Cstop offset='1' stop-color='%23ff2d95'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M16 2 29 9v14l-13 7L3 23V9z' fill='url(%23g)'/%3E%3Cpath d='M11 10h4v9h6v3H11z' fill='%2307080d'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Noto+Sans+JP:wght@400;500;700;900&display=swap">
   <link rel="stylesheet" href="{% static 'css/style.css' %}">
+  <script src="{% static 'js/app.js' %}" defer></script>
 </head>
 <body>
+  <a class="skip-link" href="#main">本文へスキップ</a>
+  <div class="scroll-progress" aria-hidden="true"></div>
+  <div class="backdrop" aria-hidden="true">
+    <span class="orb orb-1"></span><span class="orb orb-2"></span><span class="orb orb-3"></span>
+    <span class="grid-floor"></span>
+  </div>
+
   <header class="site-header">
-    <a class="logo" href="{% url 'competitions:home' %}">LeagueSync</a>
-    <nav>
-      <a href="{% url 'competitions:competition_list' %}">大会</a>
-      <a href="{% url 'teams:team_list' %}">チーム</a>
-      <a href="{% url 'teams:player_list' %}">選手</a>
-      {% if user.is_authenticated %}
-        <form method="post" action="{% url 'logout' %}" class="inline">
-          {% csrf_token %}<button type="submit" class="link-btn">ログアウト（{{ user.username }}）</button>
-        </form>
-      {% else %}
-        <a href="{% url 'login' %}">ログイン</a>
-      {% endif %}
-    </nav>
+    <div class="header-inner">
+      <a class="logo" href="{% url 'competitions:home' %}" aria-label="LeagueSync トップへ">
+        <svg class="logo-mark" viewBox="0 0 32 32" aria-hidden="true">
+          <defs><linearGradient id="logo-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#00e5ff"/><stop offset=".55" stop-color="#7c4dff"/><stop offset="1" stop-color="#ff2d95"/></linearGradient></defs>
+          <path d="M16 2 29 9v14l-13 7L3 23V9z" fill="url(#logo-g)"/>
+          <path d="M11 10h4v9h6v3H11z" fill="#07080d"/>
+        </svg>
+        <span class="logo-text">League<b>Sync</b></span>
+      </a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="メニューを開く">
+        <span></span><span></span><span></span>
+      </button>
+      <nav id="site-nav" class="site-nav" aria-label="メインメニュー">
+        {% with p=request.path %}
+        <a href="{% url 'competitions:competition_list' %}" class="nav-link{% if '/competitions/' in p %} is-active{% endif %}"{% if '/competitions/' in p %} aria-current="page"{% endif %}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v3a5 5 0 0 1-10 0zM4 5h3v2a2 2 0 0 1-3-2zM20 5h-3v2a2 2 0 0 0 3-2zM10 13h4v3h3v4H7v-4h3z"/></svg>大会</a>
+        <a href="{% url 'teams:team_list' %}" class="nav-link{% if '/teams/' in p %} is-active{% endif %}"{% if '/teams/' in p %} aria-current="page"{% endif %}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 20 5v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/></svg>チーム</a>
+        <a href="{% url 'teams:player_list' %}" class="nav-link{% if '/players/' in p %} is-active{% endif %}"{% if '/players/' in p %} aria-current="page"{% endif %}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21a8 8 0 0 1 16 0z"/></svg>選手</a>
+        {% endwith %}
+        {% if user.is_authenticated %}
+          <form method="post" action="{% url 'logout' %}" class="inline nav-user">
+            {% csrf_token %}
+            <span class="user-chip" title="ログイン中"><span class="avatar">{{ user.username|first|upper }}</span>{{ user.username }}</span>
+            <button type="submit" class="btn btn-ghost btn-small">ログアウト</button>
+          </form>
+        {% else %}
+          <a href="{% url 'login' %}" class="btn btn-small btn-glow">ログイン</a>
+        {% endif %}
+      </nav>
+    </div>
   </header>
-  <main>
+
+  <main id="main">
     {% if messages %}
-      <ul class="messages">
+      <ul class="toasts" role="status">
         {% for message in messages %}
-          <li class="msg-{{ message.tags }}">{{ message }}</li>
+          <li class="toast msg-{{ message.tags }}">
+            <span class="toast-icon" aria-hidden="true">{% if message.tags == "error" %}!{% else %}✓{% endif %}</span>
+            <span>{{ message }}</span>
+            <button type="button" class="toast-close" aria-label="閉じる">×</button>
+          </li>
         {% endfor %}
       </ul>
     {% endif %}
     {% block content %}{% endblock %}
   </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span class="logo-text small">League<b>Sync</b></span>
+      <span class="note">試合結果を入れるだけで、順位表・トーナメント表・戦績が自動で更新される大会運営アプリ</span>
+    </div>
+  </footer>
 </body>
 </html>

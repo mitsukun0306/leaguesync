@@ -16,6 +16,8 @@ from django.views.generic import (
 
 from config.mixins import ModelNameMixin
 
+from teams.models import Player, Team
+
 from . import services
 from .forms import CompetitionForm, EntryForm, MatchForm, PlayerStatFormSet
 from .models import Competition, Entry, Match
@@ -29,7 +31,17 @@ class HomeView(TemplateView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context["competitions"] = Competition.objects.all()[:5]
+        context["competitions"] = Competition.objects.all()[:6]
+        finished = Match.objects.filter(status=Match.Status.FINISHED)
+        context["recent_matches"] = finished.select_related(
+            "competition", "home_team", "away_team"
+        ).order_by("-played_at", "-id")[:10]
+        context["counts"] = {
+            "competitions": Competition.objects.count(),
+            "teams": Team.objects.count(),
+            "players": Player.objects.count(),
+            "matches": finished.count(),
+        }
         return context
 
 
@@ -46,22 +58,39 @@ class CompetitionDetailView(DetailView):
         context["entry_form"] = EntryForm(competition=self.object)
         matches = self.object.matches.select_related("home_team", "away_team")
         context["matches"] = matches
+        context["finished_count"] = sum(1 for m in matches if m.is_finished)
         if self.object.format == Competition.Format.LEAGUE:
             context["standings"] = services.compute_standings(self.object)
         else:
             context["bracket"] = _bracket_rounds(matches)
+            final = context["bracket"][-1]["matches"][-1] if context["bracket"] else None
+            context["champion"] = final.winner if final else None
         return context
 
 
 def _bracket_rounds(matches):
-    """トーナメント表を回戦ごとの列に分ける"""
+    """トーナメント表を回戦ごとの列に分ける。
+
+    不戦勝で消えた1回戦の試合は None で埋めて、どの回戦も
+    「前の回戦の半分の枠」になるようにする（線でつなぐため）。
+    """
     rounds = {}
     for match in matches:
         rounds.setdefault(match.round, []).append(match)
-    return [
-        {"label": items[0].round_label, "matches": items}
-        for _, items in sorted(rounds.items())
-    ]
+    if not rounds:
+        return []
+    last = max(rounds)
+    result = []
+    for round_no, items in sorted(rounds.items()):
+        slots = [None] * (2 ** (last - round_no))
+        for match in items:
+            pos = match.bracket_position
+            if pos >= len(slots) or slots[pos] is not None:
+                slots = items  # 手で追加した試合などで位置が合わないときはそのまま並べる
+                break
+            slots[pos] = match
+        result.append({"label": items[0].round_label, "matches": slots})
+    return result
 
 
 class CompetitionCreateView(LoginRequiredMixin, ModelNameMixin, SuccessMessageMixin, CreateView):
