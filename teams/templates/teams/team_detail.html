@@ -1,84 +1,111 @@
 {% extends "base.html" %}
 {% block title %}{{ team.name }}{% endblock %}
 {% block content %}
-<div class="page-head">
-  <h1>{{ team.name }}{% if team.short_name %} <small>（{{ team.short_name }}）</small>{% endif %}</h1>
-  {% if user.is_authenticated %}<div>
-    <a class="btn btn-sub" href="{% url 'teams:team_update' team.pk %}">編集</a>
+<nav class="breadcrumb" aria-label="パンくずリスト"><a href="{% url 'teams:team_list' %}">チーム</a><span aria-hidden="true">/</span><span>{{ team.name }}</span></nav>
+{% with r=record.total %}
+<header class="page-hero team-hero" style="--hue: {% widthratio team.pk 1 67 %}">
+  <div class="page-hero-main">
+    <span class="crest crest-xl" aria-hidden="true">{{ team.name|first }}</span>
+    <div>
+      <p class="eyebrow">TEAM{% if team.short_name %} · {{ team.short_name }}{% endif %}</p>
+      <h1 class="page-title">{{ team.name }}{% if team.short_name %} <small>（{{ team.short_name }}）</small>{% endif %}</h1>
+      {% if record.history %}
+      <div class="form-guide" aria-label="直近の結果（新しい順）">
+        <span class="note">直近</span>
+        {% for h in record.history|slice:":5" %}<span class="result result-{{ h.result }}" title="{{ h.match.competition.name }} vs {{ h.opponent.name }} {{ h.scored }}-{{ h.conceded }}">{{ h.result }}</span>{% endfor %}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+  <div class="win-ring" style="--p: {% if r.win_rate is not None %}{{ r.win_rate|stringformat:'s' }}{% else %}0{% endif %}">
+    <b>{% if r.win_rate is not None %}{{ r.win_rate }}<small>%</small>{% else %}-{% endif %}</b>
+    <span>勝率</span>
+  </div>
+  {% if user.is_authenticated %}<div class="page-actions">
+    <a class="btn btn-ghost" href="{% url 'teams:team_update' team.pk %}">編集</a>
     <a class="btn btn-danger" href="{% url 'teams:team_delete' team.pk %}">削除</a>
   </div>{% endif %}
-</div>
-{% if team.description %}<p>{{ team.description|linebreaksbr }}</p>{% endif %}
+</header>
+{% if team.description %}<p class="lead-text">{{ team.description|linebreaksbr }}</p>{% endif %}
 
-<h2>通算戦績</h2>
-{% with r=record.total %}
-<div class="stat-tiles">
-  <div class="tile"><span>試合</span><b>{{ r.played }}</b></div>
-  <div class="tile"><span>勝</span><b>{{ r.won }}</b></div>
-  <div class="tile"><span>分</span><b>{{ r.drawn }}</b></div>
-  <div class="tile"><span>負</span><b>{{ r.lost }}</b></div>
-  <div class="tile"><span>得失点差</span><b>{% if r.goal_diff > 0 %}+{% endif %}{{ r.goal_diff }}</b></div>
-  <div class="tile"><span>勝率</span><b>{% if r.win_rate is not None %}{{ r.win_rate }}%{% else %}-{% endif %}</b></div>
-</div>
+<section class="section">
+  <div class="section-head"><h2><span class="h-index">01</span>通算戦績</h2></div>
+  <div class="stat-tiles">
+    <div class="tile reveal" style="--i:0"><span>試合</span><b data-count="{{ r.played }}">{{ r.played }}</b></div>
+    <div class="tile tile-win reveal" style="--i:1"><span>勝</span><b data-count="{{ r.won }}">{{ r.won }}</b></div>
+    <div class="tile tile-draw reveal" style="--i:2"><span>分</span><b data-count="{{ r.drawn }}">{{ r.drawn }}</b></div>
+    <div class="tile tile-loss reveal" style="--i:3"><span>負</span><b data-count="{{ r.lost }}">{{ r.lost }}</b></div>
+    <div class="tile reveal" style="--i:4"><span>得失点差</span><b class="{% if r.goal_diff > 0 %}pos{% elif r.goal_diff < 0 %}neg{% endif %}">{% if r.goal_diff > 0 %}+{% endif %}{{ r.goal_diff }}</b></div>
+    <div class="tile reveal" style="--i:5"><span>勝率</span><b>{% if r.win_rate is not None %}{{ r.win_rate }}%{% else %}-{% endif %}</b></div>
+  </div>
+  {% if r.played %}
+  <div class="wdl-bar" role="img" aria-label="勝 {{ r.won }}、分 {{ r.drawn }}、負 {{ r.lost }}">
+    <span class="w" style="flex: {{ r.won }}"></span><span class="d" style="flex: {{ r.drawn }}"></span><span class="l" style="flex: {{ r.lost }}"></span>
+  </div>
+  {% endif %}
+</section>
 {% endwith %}
 
-<h2>大会別の成績</h2>
-<div class="table-wrap">
-<table>
-  <thead><tr><th>大会</th><th>試合</th><th>勝</th><th>分</th><th>負</th><th>得点</th><th>失点</th></tr></thead>
-  <tbody>
-  {% for competition, r in record.by_competition %}
-    <tr>
-      <td><a href="{{ competition.get_absolute_url }}">{{ competition.name }}</a></td>
-      <td>{{ r.played }}</td><td>{{ r.won }}</td><td>{{ r.drawn }}</td><td>{{ r.lost }}</td>
-      <td>{{ r.goals_for }}</td><td>{{ r.goals_against }}</td>
-    </tr>
-  {% empty %}
-    <tr><td colspan="7">まだ終了した試合がありません。</td></tr>
-  {% endfor %}
-  </tbody>
-</table>
-</div>
+<section class="section">
+  <div class="section-head"><h2><span class="h-index">02</span>大会別の成績</h2></div>
+  <div class="table-wrap glass">
+  <table>
+    <thead><tr><th>大会</th><th class="num">試合</th><th class="num">勝</th><th class="num">分</th><th class="num">負</th><th class="num">得点</th><th class="num">失点</th></tr></thead>
+    <tbody>
+    {% for competition, r in record.by_competition %}
+      <tr>
+        <td><a href="{{ competition.get_absolute_url }}">{{ competition.name }}</a></td>
+        <td class="num">{{ r.played }}</td><td class="num">{{ r.won }}</td><td class="num">{{ r.drawn }}</td><td class="num">{{ r.lost }}</td>
+        <td class="num">{{ r.goals_for }}</td><td class="num">{{ r.goals_against }}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="7" class="empty-cell">まだ終了した試合がありません。</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
 
-<h2>試合履歴</h2>
-<div class="table-wrap">
-<table>
-  <thead><tr><th>大会</th><th>節</th><th>相手</th><th class="score-col">スコア</th><th>結果</th></tr></thead>
-  <tbody>
-  {% for h in record.history %}
-    <tr>
-      <td><a href="{{ h.match.competition.get_absolute_url }}">{{ h.match.competition.name }}</a></td>
-      <td>{{ h.match.round_label }}</td>
-      <td>{% if h.opponent %}<a href="{{ h.opponent.get_absolute_url }}">{{ h.opponent.name }}</a>{% endif %}</td>
-      <td class="score-col">{{ h.scored }} - {{ h.conceded }}</td>
-      <td><span class="result result-{{ h.result }}">{{ h.result }}</span></td>
-    </tr>
-  {% empty %}
-    <tr><td colspan="5">まだ試合がありません。</td></tr>
-  {% endfor %}
-  </tbody>
-</table>
-</div>
+<section class="section">
+  <div class="section-head"><h2><span class="h-index">03</span>試合履歴</h2></div>
+  <div class="table-wrap glass">
+  <table>
+    <thead><tr><th>大会</th><th>節</th><th>相手</th><th class="score-col">スコア</th><th class="score-col">結果</th></tr></thead>
+    <tbody>
+    {% for h in record.history %}
+      <tr>
+        <td><a href="{{ h.match.competition.get_absolute_url }}">{{ h.match.competition.name }}</a></td>
+        <td>{{ h.match.round_label }}</td>
+        <td>{% if h.opponent %}<a class="team-cell" href="{{ h.opponent.get_absolute_url }}"><span class="crest crest-sm" style="--hue: {% widthratio h.opponent.pk 1 67 %}" aria-hidden="true">{{ h.opponent.name|first }}</span>{{ h.opponent.name }}</a>{% endif %}</td>
+        <td class="score-col"><span class="score-pill">{{ h.scored }} - {{ h.conceded }}</span></td>
+        <td class="score-col"><span class="result result-{{ h.result }}">{{ h.result }}</span></td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="5" class="empty-cell">まだ試合がありません。</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
 
-<div class="page-head">
-  <h2>所属選手</h2>
-  {% if user.is_authenticated %}<a class="btn btn-sub" href="{% url 'teams:player_create' %}?team={{ team.pk }}">選手を追加</a>{% endif %}
-</div>
-<div class="table-wrap">
-<table>
-  <thead><tr><th>背番号</th><th>選手名</th><th>ポジション</th></tr></thead>
-  <tbody>
+<section class="section">
+  <div class="section-head">
+    <h2><span class="h-index">04</span>所属選手</h2>
+    {% if user.is_authenticated %}<a class="btn btn-ghost" href="{% url 'teams:player_create' %}?team={{ team.pk }}">＋ 選手を追加</a>{% endif %}
+  </div>
+  <ul class="roster">
   {% for player in team.players.all %}
-    <tr>
-      <td>{{ player.number|default:"-" }}</td>
-      <td><a href="{{ player.get_absolute_url }}">{{ player.name }}</a></td>
-      <td>{{ player.position|default:"-" }}</td>
-    </tr>
+    <li class="reveal" style="--i: {{ forloop.counter0 }}">
+      <a class="player-card spotlight" href="{{ player.get_absolute_url }}" style="--hue: {% widthratio team.pk 1 67 %}">
+        <span class="jersey">{{ player.number|default:"-" }}</span>
+        <span class="player-name">{{ player.name }}</span>
+        <span class="note">{{ player.position|default:"ポジション未設定" }}</span>
+      </a>
+    </li>
   {% empty %}
-    <tr><td colspan="3">まだ選手がいません。</td></tr>
+    <li class="empty-state">まだ選手がいません。</li>
   {% endfor %}
-  </tbody>
-</table>
-</div>
-<p><a href="{% url 'teams:team_list' %}">← チーム一覧へ</a></p>
+  </ul>
+</section>
+<p><a class="back-link" href="{% url 'teams:team_list' %}">← チーム一覧へ</a></p>
 {% endblock %}

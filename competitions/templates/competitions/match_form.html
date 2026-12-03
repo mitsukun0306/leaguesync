@@ -1,22 +1,56 @@
 {% extends "base.html" %}
 {% block title %}試合{% if object %}結果入力{% else %}の追加{% endif %}{% endblock %}
 {% block content %}
-<h1>試合{% if object %}結果入力{% else %}の追加{% endif %}</h1>
-<p class="note">{{ competition.name }}{% if object %}／{{ object.round_label }}{% endif %}</p>
-<form method="post" class="form" novalidate>
+<nav class="breadcrumb" aria-label="パンくずリスト"><a href="{% url 'competitions:competition_list' %}">大会</a><span aria-hidden="true">/</span><a href="{{ competition.get_absolute_url }}">{{ competition.name }}</a><span aria-hidden="true">/</span><span>{% if object %}{{ object.round_label }}{% else %}試合の追加{% endif %}</span></nav>
+<header class="page-hero slim">
+  <div>
+    <p class="eyebrow">{% if object %}MATCH RESULT{% else %}NEW MATCH{% endif %}</p>
+    <h1 class="page-title">試合{% if object %}結果入力{% else %}の追加{% endif %}</h1>
+    <p class="note">{{ competition.name }}{% if object %}／{{ object.round_label }}{% endif %}</p>
+  </div>
+</header>
+
+<form method="post" class="form glass match-form" novalidate>
   {% csrf_token %}
   {{ form.non_field_errors }}
-  <div class="match-grid">
-    <div>{{ form.round.label_tag }}{{ form.round }}{{ form.round.errors }}</div>
-    <div>{{ form.played_at.label_tag }}{{ form.played_at }}{{ form.played_at.errors }}</div>
-    <div>{{ form.home_team.label_tag }}{{ form.home_team }}{{ form.home_team.errors }}</div>
-    <div>{{ form.home_score.label_tag }}{{ form.home_score }}{{ form.home_score.errors }}</div>
-    <div>{{ form.away_team.label_tag }}{{ form.away_team }}{{ form.away_team.errors }}</div>
-    <div>{{ form.away_score.label_tag }}{{ form.away_score }}{{ form.away_score.errors }}</div>
+  <div class="match-meta">
+    <div class="field">{{ form.round.label_tag }}{{ form.round }}{{ form.round.errors }}</div>
+    <div class="field">{{ form.played_at.label_tag }}{{ form.played_at }}{{ form.played_at.errors }}</div>
   </div>
-  <p class="note">得点を空欄にすると「予定」、両方入れると「終了」として保存されます。</p>
+
+  <div class="versus">
+    <div class="versus-side home">
+      <span class="side-label">HOME</span>
+      <div class="field">{{ form.home_team.label_tag }}{{ form.home_team }}{{ form.home_team.errors }}</div>
+      <div class="field score-field">
+        {{ form.home_score.label_tag }}
+        <div class="stepper">
+          <button type="button" class="step" data-step="-1" aria-label="ホームの得点を1減らす">−</button>
+          {{ form.home_score }}
+          <button type="button" class="step" data-step="1" aria-label="ホームの得点を1増やす">＋</button>
+        </div>
+        {{ form.home_score.errors }}
+      </div>
+    </div>
+    <div class="versus-mid" aria-hidden="true"><span>VS</span></div>
+    <div class="versus-side away">
+      <span class="side-label">AWAY</span>
+      <div class="field">{{ form.away_team.label_tag }}{{ form.away_team }}{{ form.away_team.errors }}</div>
+      <div class="field score-field">
+        {{ form.away_score.label_tag }}
+        <div class="stepper">
+          <button type="button" class="step" data-step="-1" aria-label="アウェイの得点を1減らす">−</button>
+          {{ form.away_score }}
+          <button type="button" class="step" data-step="1" aria-label="アウェイの得点を1増やす">＋</button>
+        </div>
+        {{ form.away_score.errors }}
+      </div>
+    </div>
+  </div>
+  <p class="note hint">得点を空欄にすると「予定」、両方入れると「終了」として保存されます。</p>
+
   {% if stat_formset %}
-  <h2>選手の得点</h2>
+  <h2 class="form-section-title">選手の得点</h2>
   {{ stat_formset.management_form }}
   {{ stat_formset.non_form_errors }}
   <div class="table-wrap">
@@ -27,7 +61,7 @@
       <tr>
         <td>{{ f.id }}{{ f.player }}{{ f.player.errors }}</td>
         <td>{{ f.points }}{{ f.points.errors }}</td>
-        <td>{% if f.instance.pk %}{{ f.DELETE }}{% endif %}</td>
+        <td>{% if f.instance.pk %}<label class="check">{{ f.DELETE }}<span class="sr-only">この行を削除</span></label>{% endif %}</td>
       </tr>
     {% endfor %}
     </tbody>
@@ -35,7 +69,9 @@
   </div>
   <p class="note">空の行は保存されません。行が足りないときは、保存してからもう一度開くと3行追加されます。</p>
   {% endif %}
-  <button type="submit" class="btn">保存</button>
-  <a class="btn btn-sub" href="{{ competition.get_absolute_url }}">キャンセル</a>
+  <div class="form-actions">
+    <button type="submit" class="btn btn-glow btn-large">保存する</button>
+    <a class="btn btn-ghost btn-large" href="{{ competition.get_absolute_url }}">キャンセル</a>
+  </div>
 </form>
 {% endblock %}

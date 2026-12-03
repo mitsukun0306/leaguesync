@@ -2,20 +2,127 @@
 {% block title %}トップ{% endblock %}
 {% block content %}
 <section class="hero">
-  <h1>LeagueSync</h1>
-  <p>試合結果を入れるだけで、順位表・トーナメント表・戦績が更新される大会運営アプリ</p>
-  <p>{% if user.is_authenticated %}
-    <a class="btn" href="{% url 'competitions:competition_create' %}">大会を作る</a>
-    <a class="btn btn-sub" href="{% url 'teams:team_create' %}">チームを登録</a>
-{% endif %}  </p>
+  <div class="hero-copy">
+    <p class="eyebrow"><span class="live-dot" aria-hidden="true"></span>LEAGUE &amp; TOURNAMENT MANAGER</p>
+    <h1 class="hero-title">
+      <span class="line">スコアを入れる。</span>
+      <span class="line gradient-text">あとは、全部動く。</span>
+    </h1>
+    <p class="hero-lead">試合結果を入れるだけで、順位表・トーナメント表・チームと選手の戦績が自動で更新される大会運営アプリ。</p>
+    <div class="hero-actions">
+      {% if user.is_authenticated %}
+        <a class="btn btn-glow btn-large" href="{% url 'competitions:competition_create' %}">大会を作る<span class="btn-arrow" aria-hidden="true">→</span></a>
+        <a class="btn btn-ghost btn-large" href="{% url 'teams:team_create' %}">チームを登録</a>
+      {% else %}
+        <a class="btn btn-glow btn-large" href="{% url 'competitions:competition_list' %}">大会を見る<span class="btn-arrow" aria-hidden="true">→</span></a>
+        <a class="btn btn-ghost btn-large" href="{% url 'login' %}">運営者ログイン</a>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="hero-visual" aria-hidden="true">
+    {% with m=recent_matches.0 %}
+    <div class="scoreboard tilt">
+      <div class="scoreboard-head">
+        <span class="badge badge-live">LATEST RESULT</span>
+        <span>{% if m %}{{ m.competition.name }}{% else %}LeagueSync Cup{% endif %}</span>
+      </div>
+      <div class="scoreboard-body">
+        <div class="sb-team">
+          <span class="crest crest-lg" style="--hue: {% if m %}{% widthratio m.home_team.pk 1 67 %}{% else %}190{% endif %}">{% if m %}{{ m.home_team.name|first }}{% else %}A{% endif %}</span>
+          <span class="sb-name">{% if m %}{{ m.home_team.name }}{% else %}HOME{% endif %}</span>
+        </div>
+        <div class="sb-score">
+          <b data-count="{% if m %}{{ m.home_score }}{% else %}3{% endif %}">{% if m %}{{ m.home_score }}{% else %}3{% endif %}</b>
+          <span>:</span>
+          <b data-count="{% if m %}{{ m.away_score }}{% else %}1{% endif %}">{% if m %}{{ m.away_score }}{% else %}1{% endif %}</b>
+        </div>
+        <div class="sb-team">
+          <span class="crest crest-lg" style="--hue: {% if m %}{% widthratio m.away_team.pk 1 67 %}{% else %}320{% endif %}">{% if m %}{{ m.away_team.name|first }}{% else %}B{% endif %}</span>
+          <span class="sb-name">{% if m %}{{ m.away_team.name }}{% else %}AWAY{% endif %}</span>
+        </div>
+      </div>
+      <div class="scoreboard-foot">
+        <span>{% if m %}{{ m.round_label }}{% else %}決勝{% endif %}</span>
+        <span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+      </div>
+    </div>
+    {% endwith %}
+    <div class="hero-ring"></div>
+  </div>
 </section>
-<h2>最近の大会</h2>
-<ul class="card-list">
+
+<section class="stat-strip reveal" aria-label="登録データの数">
+  <div class="stat"><b data-count="{{ counts.competitions }}">{{ counts.competitions }}</b><span>大会</span></div>
+  <div class="stat"><b data-count="{{ counts.teams }}">{{ counts.teams }}</b><span>チーム</span></div>
+  <div class="stat"><b data-count="{{ counts.players }}">{{ counts.players }}</b><span>選手</span></div>
+  <div class="stat"><b data-count="{{ counts.matches }}">{{ counts.matches }}</b><span>終了した試合</span></div>
+</section>
+
+{% if recent_matches %}
+<section class="ticker reveal" aria-label="最新の試合結果">
+  <div class="ticker-label"><span class="live-dot" aria-hidden="true"></span>RESULTS</div>
+  <div class="ticker-viewport">
+    <ul class="ticker-track">
+      {% for m in recent_matches %}
+        <li><span class="ticker-comp">{{ m.competition.name }}</span>{{ m.home_team.name }} <b>{{ m.home_score }} - {{ m.away_score }}</b> {{ m.away_team.name }}</li>
+      {% endfor %}
+      {% for m in recent_matches %}
+        <li aria-hidden="true"><span class="ticker-comp">{{ m.competition.name }}</span>{{ m.home_team.name }} <b>{{ m.home_score }} - {{ m.away_score }}</b> {{ m.away_team.name }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+</section>
+{% endif %}
+
+<div class="section-head reveal">
+  <h2><span class="h-index">01</span>最近の大会</h2>
+  <a class="link-more" href="{% url 'competitions:competition_list' %}">すべて見る →</a>
+</div>
+<div class="card-grid">
   {% for competition in competitions %}
-    <li><a href="{{ competition.get_absolute_url }}">{{ competition.name }}</a>
-      <span class="tag">{{ competition.get_format_display }}</span></li>
+    <a class="comp-card spotlight reveal" href="{{ competition.get_absolute_url }}" style="--i: {{ forloop.counter0 }}">
+      <span class="comp-icon {{ competition.format }}" aria-hidden="true">
+        {% if competition.format == "league" %}
+          <svg viewBox="0 0 24 24"><path d="M4 5h16M4 10h16M4 15h16M4 20h10"/></svg>
+        {% else %}
+          <svg viewBox="0 0 24 24"><path d="M3 4h5v5H3zM3 15h5v5H3zM8 6.5h4v11H8M12 12h4M16 9.5h5v5h-5z"/></svg>
+        {% endif %}
+      </span>
+      <span class="tag tag-{{ competition.format }}">{{ competition.get_format_display }}</span>
+      <span class="comp-name">{{ competition.name }}</span>
+      <span class="comp-meta">
+        <span>{{ competition.start_date|date:"Y.m.d"|default:"日程未定" }}{% if competition.end_date %} – {{ competition.end_date|date:"m.d" }}{% endif %}</span>
+        <span>{{ competition.teams.count }} チーム</span>
+      </span>
+      <span class="card-arrow" aria-hidden="true">→</span>
+    </a>
   {% empty %}
-    <li>まだ大会がありません。</li>
+    <div class="empty-state">
+      <p>まだ大会がありません。</p>
+      {% if user.is_authenticated %}<a class="btn btn-glow" href="{% url 'competitions:competition_create' %}">最初の大会を作る</a>{% endif %}
+    </div>
   {% endfor %}
-</ul>
+</div>
+
+<div class="section-head reveal">
+  <h2><span class="h-index">02</span>できること</h2>
+</div>
+<div class="feature-grid">
+  <article class="feature reveal" style="--i: 0">
+    <span class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span>
+    <h3>順位表を自動計算</h3>
+    <p>勝点・得失点差・総得点で並べ替え。結果を入れた瞬間に順位が入れ替わります。</p>
+  </article>
+  <article class="feature reveal" style="--i: 1">
+    <span class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 4h5v5H3zM3 15h5v5H3zM8 6.5h4v11H8M12 12h4M16 9.5h5v5h-5z"/></svg></span>
+    <h3>トーナメント表</h3>
+    <p>シード順に組み合わせを作成。勝ったチームは自動で次の試合へ勝ち上がります。</p>
+  </article>
+  <article class="feature reveal" style="--i: 2">
+    <span class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2 20 5v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg></span>
+    <h3>戦績データベース</h3>
+    <p>チームの通算成績や勝率、選手ごとの得点を大会をまたいで記録します。</p>
+  </article>
+</div>
 {% endblock %}
