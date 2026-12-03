@@ -12,8 +12,10 @@
   <dt>期間</dt>
   <dd>{{ competition.start_date|date:"Y/m/d"|default:"未定" }} 〜 {{ competition.end_date|date:"Y/m/d"|default:"" }}</dd>
   {% if competition.format == "league" %}
-  <dt>勝点</dt>
-  <dd>勝ち {{ competition.points_win }} ／ 引分 {{ competition.points_draw }} ／ 負け {{ competition.points_loss }}</dd>
+  <div>
+    <dt>勝点</dt>
+    <dd>勝ち {{ competition.points_win }} ／ 引分 {{ competition.points_draw }} ／ 負け {{ competition.points_loss }}</dd>
+  </div>
   {% endif %}
 </dl>
 {% if competition.description %}<p>{{ competition.description|linebreaksbr }}</p>{% endif %}
@@ -126,10 +128,10 @@
       {% for match in round.matches %}
         <a class="bracket-match{% if match.is_finished %} done{% endif %}" {% if user.is_authenticated %}href="{% url 'competitions:match_update' competition.pk match.pk %}"{% endif %}>
           <span class="slot{% if match.winner and match.winner == match.home_team %} win{% endif %}">
-            <span>{{ match.home_team.name|default:"未定" }}</span><b>{{ match.home_score|default_if_none:"" }}</b>
+            <span><a href="{{ match.home_team.get_absolute_url }}">{{ match.home_team.name|default:"未定" }}</a></span><b>{{ match.home_score|default_if_none:"" }}</b>
           </span>
           <span class="slot{% if match.winner and match.winner == match.away_team %} win{% endif %}">
-            <span>{{ match.away_team.name|default:"未定" }}</span><b>{{ match.away_score|default_if_none:"" }}</b>
+            <span><a href="{{ match.away_team.get_absolute_url }}">{{ match.away_team.name|default:"未定" }}</a></span><b>{{ match.away_score|default_if_none:"" }}</b>
           </span>
         </a>
       {% endfor %}

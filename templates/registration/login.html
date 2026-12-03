@@ -6,7 +6,7 @@
 <form method="post" class="form" novalidate>
   {% csrf_token %}
   {% if form.non_field_errors %}<ul class="errorlist">{% for e in form.non_field_errors %}<li>ユーザー名かパスワードが違います。</li>{% endfor %}</ul>{% endif %}
-  <p>{{ form.username.label_tag }}{{ form.username }}</p>
+  <p><label for="id_user">ユーザー名:</label>{{ form.username }}</p>
   <p>{{ form.password.label_tag }}{{ form.password }}</p>
   <input type="hidden" name="next" value="{{ next }}">
   <button type="submit" class="btn">ログイン</button>
