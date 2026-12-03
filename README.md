@@ -2,11 +2,12 @@
 
 ゲーム・スポーツの「リーグ戦・大会運営＆戦績データベース」。Python / Django で作る学校課題のオリジナルアプリです。
 
+- 使い方ガイド：[docs/usage.md](docs/usage.md)
 - 設計書：[docs/design.md](docs/design.md)
 
 ## 動かし方（ローカル）
 
-Python 3.11 以上が必要です。
+Python 3.11 以上が必要です。Mac で Homebrew の Python がうまく動かないときは、[使い方ガイド](docs/usage.md#1-1-macuv-を使う方法おすすめ)の uv を使う手順を参照してください。
 
 ```bash
 # macOS / Linux
