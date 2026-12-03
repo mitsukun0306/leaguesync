@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}{{ team.name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>{{ team.name }}{% if team.short_name %} <small>（{{ team.short_name }}）</small>{% endif %}</h1>
+  <div>
+    <a class="btn btn-sub" href="{% url 'teams:team_update' team.pk %}">編集</a>
+    <a class="btn btn-danger" href="{% url 'teams:team_delete' team.pk %}">削除</a>
+  </div>
+</div>
+{% if team.description %}<p>{{ team.description|linebreaksbr }}</p>{% endif %}
+
+<div class="page-head">
+  <h2>所属選手</h2>
+  <a class="btn btn-sub" href="{% url 'teams:player_create' %}?team={{ team.pk }}">選手を追加</a>
+</div>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>背番号</th><th>選手名</th><th>ポジション</th></tr></thead>
+  <tbody>
+  {% for player in team.players.all %}
+    <tr>
+      <td>{{ player.number|default:"-" }}</td>
+      <td><a href="{{ player.get_absolute_url }}">{{ player.name }}</a></td>
+      <td>{{ player.position|default:"-" }}</td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="3">まだ選手がいません。</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+
+<h2>参加大会</h2>
+<ul class="card-list">
+  {% for competition in team.competitions.all %}
+    <li><a href="{{ competition.get_absolute_url }}">{{ competition.name }}</a></li>
+  {% empty %}
+    <li>参加している大会はありません。</li>
+  {% endfor %}
+</ul>
+<p class="note">通算戦績はステップ4で追加予定です。</p>
+<p><a href="{% url 'teams:team_list' %}">← チーム一覧へ</a></p>
+{% endblock %}

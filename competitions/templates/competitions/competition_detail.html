@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}{{ competition.name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>{{ competition.name }} <span class="tag">{{ competition.get_format_display }}</span></h1>
+  <div>
+    <a class="btn btn-sub" href="{% url 'competitions:competition_update' competition.pk %}">編集</a>
+    <a class="btn btn-danger" href="{% url 'competitions:competition_delete' competition.pk %}">削除</a>
+  </div>
+</div>
+<dl class="info">
+  <dt>期間</dt>
+  <dd>{{ competition.start_date|date:"Y/m/d"|default:"未定" }} 〜 {{ competition.end_date|date:"Y/m/d"|default:"" }}</dd>
+  {% if competition.format == "league" %}
+  <dt>勝点</dt>
+  <dd>勝ち {{ competition.points_win }} ／ 引分 {{ competition.points_draw }} ／ 負け {{ competition.points_loss }}</dd>
+  {% endif %}
+</dl>
+{% if competition.description %}<p>{{ competition.description|linebreaksbr }}</p>{% endif %}
+
+<h2>参加チーム（{{ entries|length }}）</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr>{% if competition.format == "tournament" %}<th>シード</th>{% endif %}<th>チーム</th><th></th></tr></thead>
+  <tbody>
+  {% for entry in entries %}
+    <tr>
+      {% if competition.format == "tournament" %}<td>{{ entry.seed|default:"-" }}</td>{% endif %}
+      <td><a href="{{ entry.team.get_absolute_url }}">{{ entry.team.name }}</a></td>
+      <td class="right">
+        <form method="post" action="{% url 'competitions:entry_remove' competition.pk entry.pk %}" class="inline">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-small btn-sub">外す</button>
+        </form>
+      </td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="3">まだ参加チームがいません。</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+
+{% if entry_form.fields.team.queryset.exists %}
+<form method="post" action="{% url 'competitions:entry_add' competition.pk %}" class="form form-inline">
+  {% csrf_token %}
+  {{ entry_form.team.label_tag }} {{ entry_form.team }}
+  {% if competition.format == "tournament" %}{{ entry_form.seed.label_tag }} {{ entry_form.seed }}{% endif %}
+  <button type="submit" class="btn">参加チームに追加</button>
+</form>
+{% else %}
+<p class="note">追加できるチームがありません。<a href="{% url 'teams:team_create' %}">チームを登録</a>してください。</p>
+{% endif %}
+
+<p class="note">試合一覧・{% if competition.format == "league" %}順位表{% else %}トーナメント表{% endif %}はステップ3で追加予定です。</p>
+<p><a href="{% url 'competitions:competition_list' %}">← 大会一覧へ</a></p>
+{% endblock %}

@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}{{ player.name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>{{ player.name }}</h1>
+  <div>
+    <a class="btn btn-sub" href="{% url 'teams:player_update' player.pk %}">編集</a>
+    <a class="btn btn-danger" href="{% url 'teams:player_delete' player.pk %}">削除</a>
+  </div>
+</div>
+<dl class="info">
+  <dt>所属チーム</dt>
+  <dd>{% if player.team %}<a href="{{ player.team.get_absolute_url }}">{{ player.team.name }}</a>{% else %}無所属{% endif %}</dd>
+  <dt>背番号</dt><dd>{{ player.number|default:"-" }}</dd>
+  <dt>ポジション</dt><dd>{{ player.position|default:"-" }}</dd>
+</dl>
+<p class="note">選手の戦績はステップ4で追加予定です。</p>
+<p><a href="{% url 'teams:player_list' %}">← 選手一覧へ</a></p>
+{% endblock %}

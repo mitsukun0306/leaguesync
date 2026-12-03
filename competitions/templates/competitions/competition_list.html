@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}大会一覧{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>大会一覧</h1>
+  <a class="btn" href="{% url 'competitions:competition_create' %}">大会を作る</a>
+</div>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>大会名</th><th>形式</th><th>期間</th><th>参加チーム</th></tr></thead>
+  <tbody>
+  {% for competition in competition_list %}
+    <tr>
+      <td><a href="{{ competition.get_absolute_url }}">{{ competition.name }}</a></td>
+      <td><span class="tag">{{ competition.get_format_display }}</span></td>
+      <td>{{ competition.start_date|date:"Y/m/d"|default:"未定" }} 〜 {{ competition.end_date|date:"Y/m/d"|default:"" }}</td>
+      <td>{{ competition.teams.count }}</td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="4">まだ大会がありません。</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

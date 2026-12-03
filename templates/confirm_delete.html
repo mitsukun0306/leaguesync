@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ object }}の削除{% endblock %}
+{% block content %}
+<h1>{{ object }}の削除</h1>
+<p>「{{ object }}」を削除します。この操作は元に戻せません。よろしいですか？</p>
+<form method="post">
+  {% csrf_token %}
+  <button type="submit" class="btn btn-danger">削除する</button>
+  <a class="btn btn-sub" href="{{ object.get_absolute_url }}">キャンセル</a>
+</form>
+{% endblock %}

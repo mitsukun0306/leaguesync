@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{% if object %}{{ object }}の編集{% else %}{{ model_name }}の登録{% endif %}{% endblock %}
+{% block content %}
+<h1>{% if object %}{{ object }}の編集{% else %}{{ model_name }}の登録{% endif %}</h1>
+<form method="post" class="form" novalidate>
+  {% csrf_token %}
+  {{ form.as_p }}
+  <button type="submit" class="btn">保存</button>
+  <a class="btn btn-sub" href="{% if object %}{{ object.get_absolute_url }}{% else %}javascript:history.back(){% endif %}">キャンセル</a>
+</form>
+{% endblock %}

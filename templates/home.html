@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}トップ{% endblock %}
+{% block content %}
+<section class="hero">
+  <h1>LeagueSync</h1>
+  <p>試合結果を入れるだけで、順位表・トーナメント表・戦績が更新される大会運営アプリ</p>
+  <p>
+    <a class="btn" href="{% url 'competitions:competition_create' %}">大会を作る</a>
+    <a class="btn btn-sub" href="{% url 'teams:team_create' %}">チームを登録</a>
+  </p>
+</section>
+<h2>最近の大会</h2>
+<ul class="card-list">
+  {% for competition in competitions %}
+    <li><a href="{{ competition.get_absolute_url }}">{{ competition.name }}</a>
+      <span class="tag">{{ competition.get_format_display }}</span></li>
+  {% empty %}
+    <li>まだ大会がありません。</li>
+  {% endfor %}
+</ul>
+{% endblock %}

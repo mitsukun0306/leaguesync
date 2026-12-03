@@ -1,0 +1,91 @@
+from django.contrib.messages.views import SuccessMessageMixin
+from django.db.models import Count
+from django.urls import reverse_lazy
+from django.views.generic import (
+    CreateView,
+    DeleteView,
+    DetailView,
+    ListView,
+    UpdateView,
+)
+
+from config.mixins import ModelNameMixin
+
+from .forms import PlayerForm, TeamForm
+from .models import Player, Team
+
+FORM_TEMPLATE = "form.html"
+DELETE_TEMPLATE = "confirm_delete.html"
+
+
+# ---- チーム ----
+class TeamListView(ListView):
+    model = Team
+
+    def get_queryset(self):
+        return Team.objects.annotate(player_count=Count("players"))
+
+
+class TeamDetailView(DetailView):
+    model = Team
+
+
+class TeamCreateView(ModelNameMixin, SuccessMessageMixin, CreateView):
+    model = Team
+    form_class = TeamForm
+    template_name = FORM_TEMPLATE
+    success_message = "チーム「%(name)s」を登録しました。"
+
+
+class TeamUpdateView(ModelNameMixin, SuccessMessageMixin, UpdateView):
+    model = Team
+    form_class = TeamForm
+    template_name = FORM_TEMPLATE
+    success_message = "チーム「%(name)s」を更新しました。"
+
+
+class TeamDeleteView(ModelNameMixin, SuccessMessageMixin, DeleteView):
+    model = Team
+    template_name = DELETE_TEMPLATE
+    success_url = reverse_lazy("teams:team_list")
+    success_message = "チームを削除しました。"
+
+
+# ---- 選手 ----
+class PlayerListView(ListView):
+    model = Player
+
+    def get_queryset(self):
+        return Player.objects.select_related("team")
+
+
+class PlayerDetailView(DetailView):
+    model = Player
+
+
+class PlayerCreateView(ModelNameMixin, SuccessMessageMixin, CreateView):
+    model = Player
+    form_class = PlayerForm
+    template_name = FORM_TEMPLATE
+    success_message = "選手「%(name)s」を登録しました。"
+
+    def get_initial(self):
+        # チーム詳細の「選手を追加」から来たときは所属チームを入れておく
+        initial = super().get_initial()
+        if "team" in self.request.GET:
+            initial["team"] = self.request.GET["team"]
+        return initial
+
+
+class PlayerUpdateView(ModelNameMixin, SuccessMessageMixin, UpdateView):
+    model = Player
+    form_class = PlayerForm
+    template_name = FORM_TEMPLATE
+    success_message = "選手「%(name)s」を更新しました。"
+
+
+class PlayerDeleteView(ModelNameMixin, SuccessMessageMixin, DeleteView):
+    model = Player
+    template_name = DELETE_TEMPLATE
+    success_url = reverse_lazy("teams:player_list")
+    success_message = "選手を削除しました。"

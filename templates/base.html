@@ -1,0 +1,29 @@
+{% load static %}<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}LeagueSync{% endblock %} | LeagueSync</title>
+  <link rel="stylesheet" href="{% static 'css/style.css' %}">
+</head>
+<body>
+  <header class="site-header">
+    <a class="logo" href="{% url 'competitions:home' %}">LeagueSync</a>
+    <nav>
+      <a href="{% url 'competitions:competition_list' %}">大会</a>
+      <a href="{% url 'teams:team_list' %}">チーム</a>
+      <a href="{% url 'teams:player_list' %}">選手</a>
+    </nav>
+  </header>
+  <main>
+    {% if messages %}
+      <ul class="messages">
+        {% for message in messages %}
+          <li class="msg-{{ message.tags }}">{{ message }}</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

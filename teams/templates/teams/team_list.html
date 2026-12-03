@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}チーム一覧{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>チーム一覧</h1>
+  <a class="btn" href="{% url 'teams:team_create' %}">チームを登録</a>
+</div>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>チーム名</th><th>略称</th><th>選手数</th></tr></thead>
+  <tbody>
+  {% for team in team_list %}
+    <tr>
+      <td><a href="{{ team.get_absolute_url }}">{{ team.name }}</a></td>
+      <td>{{ team.short_name|default:"-" }}</td>
+      <td>{{ team.player_count }}</td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="3">まだチームが登録されていません。</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}
