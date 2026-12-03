@@ -35,4 +35,29 @@ urlpatterns = [
         views.entry_remove,
         name="entry_remove",
     ),
+    path(
+        "competitions/<int:pk>/matches/generate/",
+        views.generate_matches,
+        name="generate_matches",
+    ),
+    path(
+        "competitions/<int:pk>/matches/reset/",
+        views.reset_matches,
+        name="reset_matches",
+    ),
+    path(
+        "competitions/<int:competition_pk>/matches/new/",
+        views.MatchCreateView.as_view(),
+        name="match_create",
+    ),
+    path(
+        "competitions/<int:competition_pk>/matches/<int:pk>/edit/",
+        views.MatchUpdateView.as_view(),
+        name="match_update",
+    ),
+    path(
+        "competitions/<int:competition_pk>/matches/<int:pk>/delete/",
+        views.MatchDeleteView.as_view(),
+        name="match_delete",
+    ),
 ]

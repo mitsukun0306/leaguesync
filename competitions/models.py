@@ -61,3 +61,84 @@ class Entry(models.Model):
 
     def __str__(self):
         return f"{self.competition} / {self.team}"
+
+
+class Match(models.Model):
+    class Status(models.TextChoices):
+        SCHEDULED = "scheduled", "予定"
+        FINISHED = "finished", "終了"
+
+    class Slot(models.TextChoices):
+        HOME = "home", "ホーム"
+        AWAY = "away", "アウェイ"
+
+    competition = models.ForeignKey(
+        Competition, on_delete=models.CASCADE, related_name="matches"
+    )
+    round = models.PositiveSmallIntegerField("節／回戦", default=1)
+    home_team = models.ForeignKey(
+        Team,
+        verbose_name="ホーム",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="home_matches",
+    )
+    away_team = models.ForeignKey(
+        Team,
+        verbose_name="アウェイ",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="away_matches",
+    )
+    home_score = models.PositiveIntegerField("ホームの得点", null=True, blank=True)
+    away_score = models.PositiveIntegerField("アウェイの得点", null=True, blank=True)
+    played_at = models.DateTimeField("日時", null=True, blank=True)
+    status = models.CharField(
+        "状態", max_length=20, choices=Status.choices, default=Status.SCHEDULED
+    )
+    # トーナメント用：勝者が進む次の試合と、そこでの枠（ホーム／アウェイ）
+    next_match = models.ForeignKey(
+        "self",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="previous_matches",
+    )
+    next_slot = models.CharField(max_length=10, choices=Slot.choices, blank=True)
+    bracket_position = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["round", "bracket_position", "played_at", "id"]
+        verbose_name = "試合"
+        verbose_name_plural = "試合"
+
+    def __str__(self):
+        home = self.home_team or "未定"
+        away = self.away_team or "未定"
+        return f"{self.round_label} {home} vs {away}"
+
+    def get_absolute_url(self):
+        return self.competition.get_absolute_url()
+
+    @property
+    def is_finished(self):
+        return self.status == self.Status.FINISHED
+
+    @property
+    def winner(self):
+        if not self.is_finished or self.home_score == self.away_score:
+            return None
+        return self.home_team if self.home_score > self.away_score else self.away_team
+
+    @property
+    def round_label(self):
+        if self.competition.format == Competition.Format.TOURNAMENT:
+            total = self.competition.matches.aggregate(models.Max("round"))[
+                "round__max"
+            ]
+            remaining = (total or self.round) - self.round
+            names = {0: "決勝", 1: "準決勝", 2: "準々決勝"}
+            return names.get(remaining, f"{self.round}回戦")
+        return f"第{self.round}節"

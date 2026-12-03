@@ -1,4 +1,7 @@
+from django.contrib import messages
 from django.contrib.messages.views import SuccessMessageMixin
+from django.db.models import ProtectedError
+from django.shortcuts import redirect
 from django.db.models import Count
 from django.urls import reverse_lazy
 from django.views.generic import (
@@ -49,6 +52,16 @@ class TeamDeleteView(ModelNameMixin, SuccessMessageMixin, DeleteView):
     template_name = DELETE_TEMPLATE
     success_url = reverse_lazy("teams:team_list")
     success_message = "チームを削除しました。"
+
+    def form_valid(self, form):
+        try:
+            return super().form_valid(form)
+        except ProtectedError:
+            messages.error(
+                self.request,
+                "試合の記録があるチームは削除できません。先に大会の試合を削除してください。",
+            )
+            return redirect(self.object)
 
 
 # ---- 選手 ----

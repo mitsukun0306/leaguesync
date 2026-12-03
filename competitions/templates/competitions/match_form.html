@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}試合{% if object %}結果入力{% else %}の追加{% endif %}{% endblock %}
+{% block content %}
+<h1>試合{% if object %}結果入力{% else %}の追加{% endif %}</h1>
+<p class="note">{{ competition.name }}{% if object %}／{{ object.round_label }}{% endif %}</p>
+<form method="post" class="form" novalidate>
+  {% csrf_token %}
+  {{ form.non_field_errors }}
+  <div class="match-grid">
+    <div>{{ form.round.label_tag }}{{ form.round }}{{ form.round.errors }}</div>
+    <div>{{ form.played_at.label_tag }}{{ form.played_at }}{{ form.played_at.errors }}</div>
+    <div>{{ form.home_team.label_tag }}{{ form.home_team }}{{ form.home_team.errors }}</div>
+    <div>{{ form.home_score.label_tag }}{{ form.home_score }}{{ form.home_score.errors }}</div>
+    <div>{{ form.away_team.label_tag }}{{ form.away_team }}{{ form.away_team.errors }}</div>
+    <div>{{ form.away_score.label_tag }}{{ form.away_score }}{{ form.away_score.errors }}</div>
+  </div>
+  <p class="note">得点を空欄にすると「予定」、両方入れると「終了」として保存されます。</p>
+  <button type="submit" class="btn">保存</button>
+  <a class="btn btn-sub" href="{{ competition.get_absolute_url }}">キャンセル</a>
+</form>
+{% endblock %}

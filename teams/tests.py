@@ -51,3 +51,16 @@ class PlayerCrudTests(TestCase):
         team = Team.objects.create(name="Aチーム")
         res = self.client.get(reverse("teams:player_create") + f"?team={team.pk}")
         self.assertEqual(str(res.context["form"].initial["team"]), str(team.pk))
+
+
+class ProtectedDeleteTests(TestCase):
+    def test_team_with_matches_cannot_be_deleted(self):
+        from competitions.models import Competition, Match
+
+        a = Team.objects.create(name="A")
+        b = Team.objects.create(name="B")
+        competition = Competition.objects.create(name="L")
+        Match.objects.create(competition=competition, home_team=a, away_team=b)
+        res = self.client.post(reverse("teams:team_delete", args=[a.pk]))
+        self.assertRedirects(res, a.get_absolute_url())
+        self.assertTrue(Team.objects.filter(pk=a.pk).exists())

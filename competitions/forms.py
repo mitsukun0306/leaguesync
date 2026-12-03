@@ -2,7 +2,7 @@ from django import forms
 
 from teams.models import Team
 
-from .models import Competition, Entry
+from .models import Competition, Entry, Match
 
 
 class CompetitionForm(forms.ModelForm):
@@ -44,3 +44,82 @@ class EntryForm(forms.ModelForm):
         if commit:
             entry.save()
         return entry
+
+
+class MatchForm(forms.ModelForm):
+    """試合の登録・結果入力。
+
+    両チームの得点が入っていれば「終了」、両方空なら「予定」として保存する。
+    """
+
+    class Meta:
+        model = Match
+        fields = [
+            "round",
+            "home_team",
+            "away_team",
+            "played_at",
+            "home_score",
+            "away_score",
+        ]
+        widgets = {
+            "played_at": forms.DateTimeInput(
+                attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"
+            ),
+        }
+
+    def __init__(self, *args, competition, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.competition = competition
+        teams = Team.objects.filter(entries__competition=competition)
+        self.fields["home_team"].queryset = teams
+        self.fields["away_team"].queryset = teams
+        if competition.format == Competition.Format.TOURNAMENT:
+            # トーナメントの組み合わせは自動で決まるので変更させない
+            for name in ["round", "home_team", "away_team"]:
+                self.fields[name].disabled = True
+        else:
+            self.fields["home_team"].required = True
+            self.fields["away_team"].required = True
+
+    def clean(self):
+        cleaned = super().clean()
+        home = cleaned.get("home_team")
+        away = cleaned.get("away_team")
+        home_score = cleaned.get("home_score")
+        away_score = cleaned.get("away_score")
+
+        if home and away and home == away:
+            raise forms.ValidationError("ホームとアウェイに同じチームは選べません。")
+        if (home_score is None) != (away_score is None):
+            raise forms.ValidationError("得点は両チームとも入力してください（未実施なら両方空欄）。")
+
+        finished = home_score is not None
+        if finished and self.competition.format == Competition.Format.TOURNAMENT:
+            if not (home and away):
+                raise forms.ValidationError("対戦相手が決まっていない試合の結果は入力できません。")
+            if home_score == away_score:
+                raise forms.ValidationError(
+                    "トーナメントでは引き分けにできません（PK戦などは最終スコアに含めてください）。"
+                )
+            next_match = self.instance.next_match
+            if next_match and next_match.is_finished:
+                old_winner = self.instance.winner
+                new_winner = home if home_score > away_score else away
+                if old_winner != new_winner:
+                    raise forms.ValidationError(
+                        "次の試合の結果が入力済みのため、勝者が変わる修正はできません。"
+                    )
+        return cleaned
+
+    def save(self, commit=True):
+        match = super().save(commit=False)
+        match.competition = self.competition
+        match.status = (
+            Match.Status.FINISHED
+            if match.home_score is not None
+            else Match.Status.SCHEDULED
+        )
+        if commit:
+            match.save()
+        return match

@@ -67,3 +67,189 @@ class EntryTests(TestCase):
         for name in ["competitions:home", "competitions:competition_list",
                      "teams:team_list", "teams:player_list"]:
             self.assertEqual(self.client.get(reverse(name)).status_code, 200)
+
+
+from . import services  # noqa: E402
+from .models import Match  # noqa: E402
+
+
+def make_competition(team_names, fmt="league", **kwargs):
+    competition = Competition.objects.create(name="テスト大会", format=fmt, **kwargs)
+    teams = []
+    for i, name in enumerate(team_names, start=1):
+        team = Team.objects.create(name=name)
+        Entry.objects.create(competition=competition, team=team, seed=i)
+        teams.append(team)
+    return competition, teams
+
+
+class MatchFormTests(TestCase):
+    def setUp(self):
+        self.competition, (self.a, self.b, self.c) = make_competition(["A", "B", "C"])
+        self.url = reverse("competitions:match_create", args=[self.competition.pk])
+
+    def post(self, **data):
+        base = {"round": 1, "home_team": self.a.pk, "away_team": self.b.pk}
+        base.update(data)
+        return self.client.post(self.url, base)
+
+    def test_save_result_marks_finished(self):
+        self.post(home_score=2, away_score=1)
+        match = Match.objects.get()
+        self.assertEqual(match.status, Match.Status.FINISHED)
+
+    def test_without_scores_is_scheduled(self):
+        self.post()
+        self.assertEqual(Match.objects.get().status, Match.Status.SCHEDULED)
+
+    def test_T04_same_team_is_rejected(self):
+        res = self.post(away_team=self.a.pk)
+        self.assertEqual(res.status_code, 200)
+        self.assertFalse(Match.objects.exists())
+
+    def test_T05_negative_score_is_rejected(self):
+        res = self.post(home_score=-1, away_score=0)
+        self.assertEqual(res.status_code, 200)
+        self.assertFalse(Match.objects.exists())
+
+    def test_only_one_score_is_rejected(self):
+        res = self.post(home_score=1)
+        self.assertEqual(res.status_code, 200)
+        self.assertFalse(Match.objects.exists())
+
+    def test_team_not_in_competition_is_rejected(self):
+        outsider = Team.objects.create(name="X")
+        res = self.post(away_team=outsider.pk)
+        self.assertEqual(res.status_code, 200)
+        self.assertFalse(Match.objects.exists())
+
+
+class StandingsTests(TestCase):
+    def setUp(self):
+        self.competition, (self.a, self.b, self.c) = make_competition(["A", "B", "C"])
+
+    def add(self, home, away, hs, as_):
+        Match.objects.create(
+            competition=self.competition, home_team=home, away_team=away,
+            home_score=hs, away_score=as_, status=Match.Status.FINISHED,
+        )
+
+    def test_T06_points_and_order(self):
+        self.add(self.a, self.b, 2, 1)
+        self.add(self.a, self.c, 1, 1)
+        table = services.compute_standings(self.competition)
+        self.assertEqual([r.team for r in table], [self.a, self.c, self.b])
+        self.assertEqual([r.points for r in table], [4, 1, 0])
+        self.assertEqual((table[0].won, table[0].drawn, table[0].goal_diff), (1, 1, 1))
+
+    def test_T07_goal_difference_breaks_tie(self):
+        self.add(self.a, self.c, 1, 0)
+        self.add(self.b, self.c, 3, 0)
+        table = services.compute_standings(self.competition)
+        self.assertEqual(table[0].team, self.b)
+        self.assertEqual((table[0].rank, table[1].rank), (1, 2))
+
+    def test_scheduled_matches_are_ignored(self):
+        Match.objects.create(competition=self.competition, home_team=self.a, away_team=self.b)
+        self.assertTrue(all(r.played == 0 for r in services.compute_standings(self.competition)))
+
+    def test_custom_points(self):
+        self.competition.points_win = 2
+        self.competition.save()
+        self.add(self.a, self.b, 1, 0)
+        self.assertEqual(services.compute_standings(self.competition)[0].points, 2)
+
+    def test_empty_table_has_all_teams(self):
+        table = services.compute_standings(self.competition)
+        self.assertEqual(len(table), 3)
+        self.assertTrue(all(r.rank == 1 for r in table))
+
+
+class RoundRobinTests(TestCase):
+    def test_every_pair_plays_once(self):
+        for n in [2, 3, 4, 5]:
+            competition, teams = make_competition([f"T{n}-{i}" for i in range(n)])
+            services.generate_round_robin(competition)
+            pairs = {
+                frozenset((m.home_team_id, m.away_team_id))
+                for m in competition.matches.all()
+            }
+            self.assertEqual(competition.matches.count(), n * (n - 1) // 2)
+            self.assertEqual(len(pairs), n * (n - 1) // 2)
+
+    def test_no_team_plays_twice_in_a_round(self):
+        competition, _ = make_competition([f"T{i}" for i in range(6)])
+        services.generate_round_robin(competition)
+        for round_no in range(1, 6):
+            ids = []
+            for m in competition.matches.filter(round=round_no):
+                ids += [m.home_team_id, m.away_team_id]
+            self.assertEqual(len(ids), len(set(ids)))
+
+    def test_cannot_generate_twice(self):
+        competition, _ = make_competition(["A", "B"])
+        services.generate_round_robin(competition)
+        with self.assertRaises(ValueError):
+            services.generate_round_robin(competition)
+
+
+class TournamentTests(TestCase):
+    def finish(self, match, hs, as_):
+        url = reverse("competitions:match_update", args=[match.competition_id, match.pk])
+        return self.client.post(url, {"home_score": hs, "away_score": as_})
+
+    def test_bracket_for_four_teams(self):
+        competition, (a, b, c, d) = make_competition(["A", "B", "C", "D"], fmt="tournament")
+        services.generate_bracket(competition)
+        first = list(competition.matches.filter(round=1))
+        self.assertEqual(len(first), 2)
+        # 1位シード vs 4位シード、2位 vs 3位
+        self.assertEqual({(m.home_team, m.away_team) for m in first}, {(a, d), (b, c)})
+        self.assertEqual(competition.matches.get(round=2).round_label, "決勝")
+
+    def test_T08_winner_advances(self):
+        competition, (a, b, c, d) = make_competition(["A", "B", "C", "D"], fmt="tournament")
+        services.generate_bracket(competition)
+        m1 = competition.matches.get(round=1, home_team=a)
+        self.finish(m1, 0, 3)
+        final = competition.matches.get(round=2)
+        self.assertEqual(final.home_team, d)
+
+    def test_T09_draw_is_rejected(self):
+        competition, _ = make_competition(["A", "B"], fmt="tournament")
+        services.generate_bracket(competition)
+        match = competition.matches.get()
+        res = self.finish(match, 1, 1)
+        self.assertEqual(res.status_code, 200)
+        match.refresh_from_db()
+        self.assertFalse(match.is_finished)
+
+    def test_byes_for_top_seeds(self):
+        competition, teams = make_competition(["A", "B", "C", "D", "E", "F"], fmt="tournament")
+        services.generate_bracket(competition)
+        self.assertEqual(competition.matches.filter(round=1).count(), 2)
+        second_round_teams = set()
+        for m in competition.matches.filter(round=2):
+            second_round_teams |= {m.home_team, m.away_team}
+        # シード1・2（A・B）は不戦勝で2回戦から
+        self.assertIn(teams[0], second_round_teams)
+        self.assertIn(teams[1], second_round_teams)
+        self.assertEqual(competition.matches.count(), 5)
+
+    def test_cannot_change_winner_after_next_match_finished(self):
+        competition, (a, b, c, d) = make_competition(["A", "B", "C", "D"], fmt="tournament")
+        services.generate_bracket(competition)
+        m1 = competition.matches.get(round=1, home_team=a)
+        m2 = competition.matches.get(round=1, home_team=b)
+        self.finish(m1, 1, 0)
+        self.finish(m2, 1, 0)
+        self.finish(competition.matches.get(round=2), 2, 0)
+        res = self.finish(m1, 0, 1)
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(competition.matches.get(round=2).home_team, a)
+
+    def test_detail_page_renders_bracket(self):
+        competition, _ = make_competition(["A", "B", "C"], fmt="tournament")
+        services.generate_bracket(competition)
+        res = self.client.get(competition.get_absolute_url())
+        self.assertContains(res, "決勝")
